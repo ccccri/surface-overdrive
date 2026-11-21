@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-11-21 — claude — Fix the scheduled build (Fedora dropped libcamera's Patch01)
+**Request:** The owner got failure mails for the scheduled builds of 2026-11-20 and 2026-11-21; continue the development, watch the usage limit, use OpenCode models for second opinions.
+**Done:** `ci/build_libcamera.sh` looked for Fedora's `Patch01` line; libcamera 0.7.2-6.fc45 only has `Patch02`, so the spec edit asserted ("could not find Fedora's Patch line"). Our patches now go after the last `PatchN` line (or the last `SourceN` if none), whatever its number.
+Two read-only reviews of patch 0049 by OpenCode models (`big-pickle`, `deepseek-v4.1-flash-free`): no findings; one of them ran the bench and 56,160 random cases scalar vs SIMD/bands, all identical.
+**Verified:** the whole script run in a Fedora 45 container against libcamera-0.7.2-6.fc45: spec edited, all 49 patches applied, binary RPMs built (`.overdrive1`). The CI run after the push is the real proof; the failure of 2026-11-20 was not read in detail but is almost certainly the same (the 11-19 push build passed with libcamera -1).
+**Not done / open:** tablet is up (2 days, battery 38 % charging, image 45.20261119.0): see the next entry for what was tried on it.
+**Next:** watch the CI run; then the tablet items (T-03, T-07).
+
 ## 2026-11-19 — claude — The workflow becomes the standard for every project
 **Request:** Make this method (copied from the WOA project) the standard for every project and every Claude Code session, so that work can go to OpenCode in parallel and credits/tokens are saved.
 **Done:** `tools/handoff.py` made project-independent (optional `team/handoff.json`: test command/environment, extra secret patterns, skipped paths, STATUS size limit with a warning; AWS key pattern added) and

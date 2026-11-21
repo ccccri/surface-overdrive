@@ -45,8 +45,17 @@ python3 - "$spec" "$add_lines" <<'EOF'
 import re, sys
 spec, add = sys.argv[1], sys.argv[2]
 s = open(spec).read()
-s, n = re.subn(r"^(Patch0*1:.*\n)", lambda m: m.group(1) + add, s, count=1, flags=re.M)
-assert n == 1, "could not find Fedora's Patch line in the spec"
+# after Fedora's last PatchN line (whatever its number: Fedora 45 dropped Patch01 and kept Patch02), or after the last SourceN
+# line when Fedora carries no patch at all; ours are numbered from 1000, so they apply after Fedora's
+lines = s.splitlines(keepends=True)
+for pattern in (r"Patch\d+\s*:", r"Source\d+\s*:"):
+    hits = [i for i, l in enumerate(lines) if re.match(pattern, l)]
+    if hits:
+        lines.insert(hits[-1] + 1, add)
+        break
+else:
+    raise AssertionError("could not find a Patch or Source line in the spec")
+s = "".join(lines)
 s, n = re.subn(r"^(Release:\s*\S+?)(%\{\?dist\})", r"\1\2.overdrive1", s, count=1, flags=re.M)
 assert n == 1, "could not find the Release line"
 s = s.replace("-Dtest=true", "-Dtest=false")
