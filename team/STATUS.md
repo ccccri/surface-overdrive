@@ -9,10 +9,9 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-The tablet is back (seen 2026-11-21: up, unlocked, image 45.20261119.0, battery 38 % charging). Owner: `team/USER_STEPS.md` 1-3 (update and
-restart for the newest image, try the keyboard on the lock screen, camera stall in daylight). Agents: T-07 and T-08 need daylight and the owner
-not using the tablet; without that, T-12, T-16, T-17 are reading/code work. Use OpenCode for second opinions and mechanical tasks through
-`tools/dev/oc_job.py` (smoke test first, then `run`; `web` shows the jobs in a browser).
+The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
+(`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
+otherwise T-17 (patches 0006-0049) and T-12 by reading. **OpenCode is paused (D-028): Claude Code works alone.**
 
 ## Where things stand (2026-11-19)
 
@@ -24,8 +23,7 @@ not using the tablet; without that, T-12, T-16, T-17 are reading/code work. Use 
   tested by a bench). Whether it removes the camera stall of 2026-11-11 is **not tried**.
 - **Plasma 6.8.3** is in the image since 2026-11-16: seven of eight of our settings pages were opened and are fine.
 - **Beta branch** `beta/auto-brightness` (T-08): automatic brightness from the light sensor; not on `main`.
-- The tablet itself: last known on image 45.20261116.0 with a hand-made test overlay (lost at restart), a newer image downloaded
-  and waiting for a restart. After a restart it has the 2026-11-17 image.
+- The tablet itself: image 45.20261123.0 (2026-11-23), CI green since 2026-11-21.
 
 ## Tasks
 
@@ -33,7 +31,7 @@ Status: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked. Owner: 
 IDs are never reused: refer to them in log entries and commit messages (`git log --grep T-05`).
 
 ### Waiting for the user
-- [ ] T-03 user — Update and restart the tablet, then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 1 and 2).
+- [~] T-03 user — Update and restart the tablet (done: 45.20261123.0), then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 2).
 - [ ] T-04 user — Camera stall test in daylight with sharpness above zero (`team/USER_STEPS.md` 3).
 - [ ] T-05 user — List of the KDE settings they want as defaults of the image (feature #28 in `docs/FEATURES.md`); nothing to do until they send it.
 - [ ] T-06 user — Publish the Firefox voice search extension on addons.mozilla.org (`docs/voice-search-amo.md`).

@@ -98,3 +98,7 @@ not. This layout is the same as in the WOA project on purpose.
 Every project of the owner gets `AGENTS.md`, `CLAUDE.md`, `opencode.json`, `team/` and `tools/handoff.py`, so that work can pass between Claude Code and OpenCode (partly to spend fewer credits/tokens).
 The reusable template and the scaffold script live in `~/.claude/skills/team-handoff/` (outside this repository); standing rules for both agents are in `~/.claude/CLAUDE.md` and `~/.config/opencode/AGENTS.md`.
 `tools/handoff.py` here is that template's copy: project differences are in `team/handoff.json`. Fix bugs in the template and copy them (`scaffold.py --update-tool`). Mark mechanical tasks `[opencode-ok]` in `STATUS.md`.
+
+**D-028 · 2026-11-23 · Owner — OpenCode is paused; Claude Code works alone until the owner says otherwise.**
+The owner paused the collaboration with OpenCode on 2026-11-23. The repository layout (`AGENTS.md`, `team/`, `tools/handoff.py`) stays, so it can resume at any time;
+`tools/dev/oc_job.py` stays as the way to run OpenCode jobs when it does. Agents do not start OpenCode jobs and do not mark tasks `[opencode-ok]` while this holds.

@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-11-23 — claude — OpenCode paused; re-check of recent work and builds
+**Request:** Pause the collaboration with OpenCode (Claude works alone), re-check the latest tasks and fixes, check the builds, report what is left.
+**Done:** D-028; the OpenCode dashboard was stopped, no OpenCode job runs. STATUS updated (tablet image, T-03 half done).
+**Verified:** CI: scheduled builds of 11-20 and 11-21 failed (libcamera `Patch01`), every build since the fix is green (pushes of 11-21 and 11-23, schedules of 11-22 and 11-23).
+In the log of the green build 45202071927: libcamera, plasma-keyboard, plasma-login-manager rebuilt as `.overdrive1`; all Plasma patchers report `patched:`; the kernel
+patch 0001-ov8865-stale-mode is skipped because Fedora's kernel now carries the same fix; the `dracut[E]: FAILED ... /root` line also appears in older green builds (harmless).
+On the tablet over ssh: image 45.20261123.0, `plasma-keyboard` and `libcamera` are `.overdrive1`, battery 65 %. 272 unit tests pass.
+**Not done / open:** see STATUS (T-03 lock screen, T-04, T-07, T-08, T-20).
+**Next:** see STATUS "Next step".
+
 ## 2026-11-23 — claude — OpenCode review of libcamera patches (T-17 part), a lesson on patch edits
 **Request:** The owner asked whether OpenCode can be used efficiently; recap and resume.
 **Done:** Two supervised OpenCode jobs through `tools/dev/oc_job.py` (`big-pickle` 331 s, `deepseek-v4.1-flash-free` 779 s, both finished by themselves, read-only) reviewed patches 0001, 0003, 0004, 0005. I checked their findings against the code: confirmed the wrong comments in 0003 and the missing resets in 0001; the division by `refVariance_` is not a bug; the `frames.cpp` abort risk is plausible but unproven. Recorded as T-20. 0004: no findings from either.
