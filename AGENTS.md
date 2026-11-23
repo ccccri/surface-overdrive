@@ -110,6 +110,7 @@ python3 tools/handoff.py end   --agent claude                  # end a turn (che
 python3 tools/handoff.py status                                # read-only summary
 
 gh run list -L 5                                               # CI; add `gh run view <id> --log | grep -E "warning: |skipped: |patched: "`
+tools/dev/oc_job.py smoke|run|list|web                         # supervised OpenCode jobs (timeout, stall check, dashboard on 127.0.0.1:8765)
 overdrivectl status -v                                         # on the tablet: the health checks with explanations
 
 tools/dev/keyboard-dev.sh setup|build|export|deploy            # the on-screen keyboard's loop (see its header)

@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-11-19 by claude
+**Last updated:** 2026-11-23 by claude
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -9,13 +9,14 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-The tablet was **off or out of reach from 2026-11-17 05:00 (battery at 27 %, the owner does not charge it at night because of the
-charger's light)**. When it is back, the owner does `team/USER_STEPS.md` step 1 (update, restart). Until then agents can work on
-code, patches, tests and CI, but nothing can be tried on the device. Useful in that case: T-12, T-15, T-16, T-17.
+The tablet is back (seen 2026-11-21: up, unlocked, image 45.20261119.0, battery 38 % charging). Owner: `team/USER_STEPS.md` 1-3 (update and
+restart for the newest image, try the keyboard on the lock screen, camera stall in daylight). Agents: T-07 and T-08 need daylight and the owner
+not using the tablet; without that, T-12, T-16, T-17 are reading/code work. Use OpenCode for second opinions and mechanical tasks through
+`tools/dev/oc_job.py` (smoke test first, then `run`; `web` shows the jobs in a browser).
 
 ## Where things stand (2026-11-19)
 
-- `main` is at the commit named in the top log entry; CI of 2026-11-17 13:26Z is green and built the image with everything below.
+- `main` is at the commit named in the top log entry; CI is green again since the push of 2026-11-21 (the scheduled builds of 11-20 and 11-21 had failed: Fedora's libcamera dropped `Patch01`, fixed).
 - **On-screen keyboard** (T-01, done): Plasma's own keyboard rebuilt with our patch (`patches/plasma-keyboard/`), tried on the
   tablet with a virtual finger (typing, menu, extra keys, clipboard, emoji, floating, split, Italian layout, terminal, Firefox).
   Never seen: the lock-screen behaviour, the digits page of the extra row, XWayland apps.

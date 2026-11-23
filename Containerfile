@@ -50,7 +50,7 @@ RUN rpm -q --qf '%{VERSION}-%{RELEASE}' libcamera > /libcamera-nvr && rpm -qa --
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS libcamera
 COPY --from=probe /libcamera-nvr /libcamera-packages /
 RUN dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core python3 curl && dnf clean all
-COPY ci/build_libcamera.sh /src/ci/build_libcamera.sh
+COPY ci/build_libcamera.sh ci/edit_libcamera_spec.py /src/ci/
 COPY patches/libcamera /src/patches/libcamera
 RUN /src/ci/build_libcamera.sh "$(cat /libcamera-nvr)" /src/patches/libcamera /out/rpms
 

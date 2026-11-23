@@ -40,34 +40,9 @@ for p in $series; do
 done
 [ -n "$add_lines" ] || { echo "no patches found in $patches" >&2; exit 1; }
 
-# add our patches after Fedora's own, mark the release, and skip the unit tests (they are not packaged)
-python3 - "$spec" "$add_lines" <<'EOF'
-import re, sys
-spec, add = sys.argv[1], sys.argv[2]
-s = open(spec).read()
-# after Fedora's last PatchN line (whatever its number: Fedora 45 dropped Patch01 and kept Patch02), or after the last SourceN
-# line when Fedora carries no patch at all; ours are numbered from 1000, so they apply after Fedora's
-lines = s.splitlines(keepends=True)
-for pattern in (r"Patch\d+\s*:", r"Source\d+\s*:"):
-    hits = [i for i, l in enumerate(lines) if re.match(pattern, l)]
-    if hits:
-        lines.insert(hits[-1] + 1, add)
-        break
-else:
-    raise AssertionError("could not find a Patch or Source line in the spec")
-s = "".join(lines)
-s, n = re.subn(r"^(Release:\s*\S+?)(%\{\?dist\})", r"\1\2.overdrive1", s, count=1, flags=re.M)
-assert n == 1, "could not find the Release line"
-s = s.replace("-Dtest=true", "-Dtest=false")
-# Fedora re-signs the IPA modules after stripping, but at %{_libdir}/libcamera/ipa_*.so, where libcamera 0.7 no longer puts
-# them (they are in .../libcamera/ipa/): the stripped modules kept the signatures of the unstripped ones, libcamera took them
-# for untrusted and ran them isolated, in a process of their own at normal priority. Starved by a busy processor (an app
-# drawing the preview, a second one using the camera), the IPA fell behind and the camera stalled after a few frames.
-# Signed for real, the IPA runs inside the camera service, at its priority and without the IPC (2026-11-06).
-s = s.replace("%{buildroot}/%{_libdir}/libcamera/ipa_*.so",
-              "$(ls %{buildroot}/%{_libdir}/libcamera/ipa_*.so %{buildroot}/%{_libdir}/libcamera/ipa/ipa_*.so 2>/dev/null)")
-open(spec, "w").write(s)
-EOF
+# add our patches after Fedora's own, mark the release, and skip the unit tests (they are not packaged); the spec edit is in
+# a separate file so it can be tested without doing a whole Fedora build
+python3 "$(dirname "${BASH_SOURCE[0]}")/edit_libcamera_spec.py" "$spec" "$add_lines"
 
 dnf -y builddep "$spec"
 # Not declared in Fedora's spec but needed by meson here (libcamera's backtrace support looks for libdw); Koji's buildroot happens to have it.

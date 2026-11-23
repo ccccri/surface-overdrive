@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-11-23 — claude — Supervised OpenCode jobs, tested spec edit
+**Request:** Continue the work; the owner stopped the session to sleep and asked that OpenCode be checked with a short task first, with fail-safe monitoring and a GUI for them.
+**Done:** `tools/dev/oc_job.py` (stdlib only): `smoke` (one question with a random token), `run` (starts `opencode run` in its own process group, total timeout and stall limit, state in `~/.cache/oc-jobs/<id>/job.json`, kills the whole group), `list|status|tail|kill`, `web` (dashboard on 127.0.0.1:8765, refreshes every 3 s, Stop button). `tests/test_oc_job.py` (6 tests: success, failure, total timeout, stall, output keeps a job alive, dead supervisor noticed).
+OpenCode (`big-pickle`) did, unsupervised, the refactor `ci/edit_libcamera_spec.py` + `tests/test_libcamera_spec.py` (8 tests) + Containerfile COPY: reviewed by me, same behaviour as before.
+**Verified:** `oc_job.py smoke` against the real OpenCode: WORKS in 12 s; the dashboard served its job list; the 272 unit tests pass. The CI run of the libcamera fix (5c2d61b) and the scheduled one of 11-22 are green. Not tried: the Stop button in a real browser, a long OpenCode job under the tool.
+**Not done / open:** the lock from 2026-11-21 (`team/.active`) was left by the interrupted session; taken over by this turn. T-07/T-08 not started (tablet idle but the owner may be using it).
+**Next:** see STATUS "Next step".
+
 ## 2026-11-21 — claude — Fix the scheduled build (Fedora dropped libcamera's Patch01)
 **Request:** The owner got failure mails for the scheduled builds of 2026-11-20 and 2026-11-21; continue the development, watch the usage limit, use OpenCode models for second opinions.
 **Done:** `ci/build_libcamera.sh` looked for Fedora's `Patch01` line; libcamera 0.7.2-6.fc45 only has `Patch02`, so the spec edit asserted ("could not find Fedora's Patch line"). Our patches now go after the last `PatchN` line (or the last `SourceN` if none), whatever its number.
