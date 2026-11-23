@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-11-23 — claude — OpenCode review of libcamera patches (T-17 part), a lesson on patch edits
+**Request:** The owner asked whether OpenCode can be used efficiently; recap and resume.
+**Done:** Two supervised OpenCode jobs through `tools/dev/oc_job.py` (`big-pickle` 331 s, `deepseek-v4.1-flash-free` 779 s, both finished by themselves, read-only) reviewed patches 0001, 0003, 0004, 0005. I checked their findings against the code: confirmed the wrong comments in 0003 and the missing resets in 0001; the division by `refVariance_` is not a bug; the `frames.cpp` abort risk is plausible but unproven. Recorded as T-20. 0004: no findings from either.
+**Verified:** the findings were checked by reading the patches and libcamera's kernel header; the series was applied in a Fedora 45 container (`rpmbuild -bp`): the original series applies, my comment edit of 0003 broke 0022, so it was reverted (nothing changed in `patches/`). Nothing was run on the tablet.
+**Not done / open:** T-20 (needs the tablet), 0006-0049 not yet reviewed by anyone line by line (T-17).
+**Next:** T-20(b) with a start/stop stress on the tablet when the owner is not using it; more OpenCode reviews for the remaining patches (batch of four per job worked well).
+
 ## 2026-11-23 — claude — Supervised OpenCode jobs, tested spec edit
 **Request:** Continue the work; the owner stopped the session to sleep and asked that OpenCode be checked with a short task first, with fail-safe monitoring and a GUI for them.
 **Done:** `tools/dev/oc_job.py` (stdlib only): `smoke` (one question with a random token), `run` (starts `opencode run` in its own process group, total timeout and stall limit, state in `~/.cache/oc-jobs/<id>/job.json`, kills the whole group), `list|status|tail|kill`, `web` (dashboard on 127.0.0.1:8765, refreshes every 3 s, Stop button). `tests/test_oc_job.py` (6 tests: success, failure, total timeout, stall, output keeps a job alive, dead supervisor noticed).

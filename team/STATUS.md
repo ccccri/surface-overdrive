@@ -57,6 +57,13 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
       24 GB of capture data on the PC: ask before deleting anything there).
 - [ ] T-16 agent — When Fedora ships another `plasma-keyboard` version the patch may stop applying: CI then installs Fedora's stock keyboard and says
       `warning: the keyboard patch does not apply` in the log. Check the log after a Plasma update (`tools/dev/keyboard-dev.sh` rebases it: set `PK_TAG`).
+- [ ] T-20 agent — Findings of two OpenCode reviews of libcamera patches 0001/0003/0004/0005 (2026-11-23), none verified on the tablet:
+      (a) 0001 `afRescan()` does not reset `localVarUp_/localVarDown_/localBestVar_/localWorse_/localRefineRounds_`, and `retries_` is only reset on a scene
+      change, so after two spurious peaks the guard stays false for the session; `afLocalFinish()` sets `ignoreCounter_` but the stable state never honours it.
+      (b) 0005 `IPU3Frames::clear()` now clears `frameInfo_`: a buffer completion arriving after `stop()` would hit `find(FrameBuffer*)` -> `LOG(Fatal)` (abort).
+      Not shown to happen; check with a start/stop stress on the tablet. (c) 0003 comments are wrong (cg default is 31 not 0; obgrid is 10-bit scale, code clamps to
+      255): fix them in a NEW patch or in 0022, which uses those very lines as context (editing 0003 broke the series). Checked and NOT a bug: the unguarded
+      `/ refVariance_` in 0001 (a flat reference followed by detail should rescan; 0/0 is NaN, which compares false).
 - [ ] T-17 agent — Read the libcamera patches not yet read line by line (0001 AF scan, 0003 BLC, 0004 CCM, 0005 crash fixes, the LiveProfile reader,
       the rest of 0028).
 

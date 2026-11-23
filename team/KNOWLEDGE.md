@@ -150,3 +150,9 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 - The initramfs was trimmed (`dracut --omit-drivers "nouveau amdgpu radeon"`): boot 50 to 43 s.
 - Every image build logs `dracut-install: ERROR: installing '/root'` once; images boot; not looked into.
 - `systemd-remount-fs` failing on composefs is stock Kinoite and harmless.
+
+## Editing a libcamera patch (lesson of 2026-11-23)
+
+Patches of `patches/libcamera/` overlap: 0022 changes lines that 0003 adds, so even a comment-only edit of an early patch can make a later one fail
+("1 out of N hunks FAILED") and with it the whole image build. After any edit of a patch, run the prep stage in a container before pushing:
+`ci/build_libcamera.sh` with `rpmbuild -bb` replaced by `rpmbuild -bp` (a few minutes, no compilation) and look for `FAILED`.
