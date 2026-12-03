@@ -156,3 +156,16 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 Patches of `patches/libcamera/` overlap: 0022 changes lines that 0003 adds, so even a comment-only edit of an early patch can make a later one fail
 ("1 out of N hunks FAILED") and with it the whole image build. After any edit of a patch, run the prep stage in a container before pushing:
 `ci/build_libcamera.sh` with `rpmbuild -bb` replaced by `rpmbuild -bp` (a few minutes, no compilation) and look for `FAILED`.
+
+## Power profiles cost a lot on bootc (2026-12-03)
+
+TuneD 2.28 injects a synthetic `bootloader` unit into every profile on bootc systems (`daemon.py` `_ensure_bootloader_unit`), so every profile switch
+runs `rpm-ostree status`, `bootc loader-entries set-options-for-source --source tuned` ("No changes needed"), remounts the root file system and logs
+SELinux `mac_admin` denials from `chcon`. Never switch profiles in a loop: `camboost` keeps its hold 20 s after the camera stops. A test that opened and
+closed camera streams fifty times in a minute made the tablet unreachable over ssh (ping still answered) until it was forced off.
+Also: `HoldProfile` called over ssh fails with "Invalid bus name: may not be empty" (polkit refuses a non-graphical caller and TuneD passes an empty caller).
+
+## Cameras at the login screen
+
+Until the owner logs in, the login manager's own PipeWire/WirePlumber (user `plasmalogin`) holds the cameras; an ssh login starts the owner's PipeWire, which
+then sees no camera and `overdrivectl status` says "missing: rear, front". Not a fault: check `loginctl list-sessions` for a `greeter` before chasing it.

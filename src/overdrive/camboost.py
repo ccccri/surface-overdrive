@@ -7,6 +7,12 @@ twice as long. While a camera node of PipeWire runs, this service holds the "per
 power-profiles-daemon's HoldProfile (tuned-ppd on Fedora), the way games do; the hold ends when the camera stops (or
 when this service ends: the daemon drops the holds of a connection that goes away). The profile the user chose comes
 back by itself.
+
+The hold outlives the camera by LINGER seconds. Every change of profile is expensive on this system: TuneD 2.28 adds a
+bootloader unit to every profile on bootc systems, so each switch runs rpm-ostree and bootc, remounts the root file system
+and logs SELinux denials. A camera that stops and starts again at once (an app switching cameras or modes, or a test that
+opened and closed a stream fifty times in a minute) switched the profile every time; that storm left the tablet without an
+answer to ssh until it was forced off (2026-12-03). With the linger, quick restarts keep the hold and cost nothing.
 """
 import codecs
 import json
@@ -17,6 +23,44 @@ import sys
 BUS_NAME = "net.hadess.PowerProfiles"
 OBJECT = "/net/hadess/PowerProfiles"
 APP_ID = "org.surfaceoverdrive.CameraBoost"
+LINGER = 20                     # seconds the profile stays held after the last camera stopped
+
+
+class Linger:
+    """When to hold and release, given the camera's state: hold at once, release only after LINGER quiet seconds.
+    schedule(seconds, fn) returns a handle for cancel(handle); hold() and release() talk to the daemon."""
+
+    def __init__(self, hold, release, schedule, cancel, linger=LINGER):
+        self._hold, self._release = hold, release
+        self._schedule, self._cancel = schedule, cancel
+        self.linger = linger
+        self.held = False
+        self._pending = None
+
+    def update(self, running):
+        if running:
+            if self._pending is not None:
+                self._cancel(self._pending)
+                self._pending = None
+            if not self.held:
+                self.held = True
+                self._hold()
+        elif self.held and self._pending is None:
+            self._pending = self._schedule(self.linger, self._fire)
+
+    def _fire(self):
+        self._pending = None
+        self.held = False
+        self._release()
+        return False                 # a GLib timeout that ran once
+
+    def stop(self):
+        if self._pending is not None:
+            self._cancel(self._pending)
+            self._pending = None
+        if self.held:
+            self.held = False
+            self._release()
 
 
 class CameraWatch:
@@ -110,6 +154,12 @@ def main():
     bus.signal_subscribe(BUS_NAME, BUS_NAME, "ProfileReleased", OBJECT, None, Gio.DBusSignalFlags.NONE, on_released)
 
     watch = CameraWatch()
+
+    def hold_once():
+        if state["cookie"] is None:
+            hold()
+
+    linger = Linger(hold_once, release, GLib.timeout_add_seconds, GLib.source_remove)
     # Everything pw-dump has written is taken at each wake-up, straight from the pipe. Reading one line per wake-up
     # through Python's buffered file left the rest of a chunk in that buffer, unseen until PipeWire said something else:
     # the profile was then held or released one event late (found reading the code, 2026-11-15).
@@ -126,11 +176,7 @@ def main():
         if not data:
             loop.quit()                  # PipeWire went away: systemd starts the service again
             return False
-        running = watch.feed(decode(data))
-        if running and state["cookie"] is None:
-            hold()
-        elif not running and state["cookie"] is not None:
-            release()
+        linger.update(watch.feed(decode(data)))
         return True
 
     loop = GLib.MainLoop()
@@ -138,6 +184,7 @@ def main():
     try:
         loop.run()
     finally:
+        linger.stop()
         release()
         proc.terminate()
     return 1                             # ended only when PipeWire went away

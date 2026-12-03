@@ -20,6 +20,19 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-03 — claude — Tablet check, camera storm found and damped, faster overdrivectl and health checks
+**Request:** The owner switched the tablet on: check it; then look everywhere for speed-ups and optimisations.
+**Done:** Tablet: image 45.20261201.0 (newest), every health check ok. T-20(b) stress (fifty quick camera stream starts/stops) made the tablet unreachable;
+the journal shows each start/stop switching TuneD's profile through camboost, each switch running rpm-ostree + bootc + a root remount (KNOWLEDGE). Fix: `camboost.Linger`
+keeps the hold 20 s after the camera stops (T-21). Speed (T-22): lazy module loading in `ctl.py`, health checks in a thread pool and each command run once per round.
+New tests: `tests/test_ctl_lazy.py`, `LingerTest`, `RoundTest` (282 tests pass).
+**Verified:** on the tablet from a copy in /var/tmp (no system change): pen 222 -> 102 ms, nfc 230 -> 104, sensors 318 -> 185, unlock 214 -> 114, status 627 -> 369 ms with identical
+output. The background services were measured cheap (camboost parses a 64 KB pw-dump in 0.4 ms, a change in 1.3 us; osk-guard and the others are event driven).
+Not verified: camboost's linger on the tablet (needs the next image and a logged-in session); whether the camera itself survived the stress (the frame counter of the test script
+read 0, but the journal shows streams configured and frames arriving, so the counter is suspect); the cause of the hang beyond the profile storm.
+**Not done / open:** after the forced restart the owner was still at the login screen, so cameras were held by the greeter (normal); camera app start time not measured.
+**Next:** after the next image, T-21 check (open/close the camera a few times, `journalctl --user -u overdrive-camera-boost`), then T-20(b) again with a fixed frame counter.
+
 ## 2026-12-03 — claude — Health check of CI and updates after ten days
 **Request:** The owner had not looked at the repository for a while: are there bugs to fix, is the tablet taking the updates well?
 **Done:** `actions/checkout@v4` -> `@v5` (GitHub warned in every run that the Node 20 actions are deprecated); the push also replaces the build cancelled last night.

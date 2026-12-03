@@ -2,6 +2,15 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-03
+
+- **Camera boost no longer flips the power profile on every camera restart.** Each profile change on this system runs rpm-ostree and bootc and remounts
+  the disk (TuneD 2.28); fifty quick camera restarts in a test made the tablet unresponsive. The performance profile now stays 20 s after the camera stops.
+  Tested by unit tests; not yet tried on the Surface.
+- **Faster `overdrivectl`.** Commands load only what they use and the health checks run side by side. Measured on the Surface from a test copy: the NFC and
+  pen pages' refresh 0.22 s -> 0.10 s, `overdrivectl status` 0.63 s -> 0.37 s with the same output.
+- CI uses `actions/checkout@v5` (GitHub deprecated the Node 20 actions).
+
 ## 2026-11-17
 
 - On-screen keyboard, last additions of the night (in the patch, tried on the tablet only as far as noted): the three

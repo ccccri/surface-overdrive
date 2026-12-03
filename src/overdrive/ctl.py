@@ -2,14 +2,28 @@
 
 Reading a state needs no privileges; changing one asks for the administrator password through polkit.
 """
+import getpass
+import importlib
 import json
 import subprocess
 import sys
 
-import getpass
 
-from . import maintenance, camera, health, helper, pen, sensors, unlock
-from .audio import eq, mic, pw, sounds
+class _Lazy:
+    """A module imported on first use. Importing every module at start made each call cost about 0.3 s of the tablet's
+    processor (measured 2026-12-03), and the settings pages call some commands every few seconds while open (nfc, pen):
+    a command now loads only the modules it uses."""
+
+    def __init__(self, name):
+        self._name = name
+
+    def __getattr__(self, attr):            # after the first call import_module is a look-up in sys.modules
+        return getattr(importlib.import_module(self._name, __package__), attr)
+
+
+maintenance, camera, health, helper, pen, sensors, unlock = (_Lazy("." + n) for n in
+                                                              ("maintenance", "camera", "health", "helper", "pen", "sensors", "unlock"))
+eq, mic, pw, sounds = (_Lazy(".audio." + n) for n in ("eq", "mic", "pw", "sounds"))
 
 HELPER = "/usr/libexec/overdrive/helper"
 UNLOCK = "/usr/libexec/overdrive/unlock"
@@ -31,7 +45,6 @@ USAGE = """usage: overdrivectl <command>
   camera <front|rear> describe | set <key> <value> | reset [<key>] | ui <key> <value> | restart
          | preset save|apply|rename|delete|duplicate <args>    live camera settings, answers in JSON
 """
-LABEL = {health.OK: "ok  ", health.WARN: "warn", health.FAIL: "FAIL", health.NA: "n/a "}
 
 
 def read_state(name):
@@ -53,12 +66,13 @@ def show_status(args):
         print(json.dumps(data, indent=2))
         return 0 if health.overall(checks) != health.FAIL else 1
     verbose = "-v" in args or "--verbose" in args
+    label = {health.OK: "ok  ", health.WARN: "warn", health.FAIL: "FAIL", health.NA: "n/a "}
     group = None
     for c in checks:
         if c.group != group:
             group = c.group
             print("\n%s" % group)
-        print("  [%s] %s: %s" % (LABEL[c.status], c.title, c.detail))
+        print("  [%s] %s: %s" % (label[c.status], c.title, c.detail))
         if verbose and c.status != health.OK:
             for label, text in (("What it does", c.what), ("How it works", c.how), ("What to do", c.fix)):
                 if text:

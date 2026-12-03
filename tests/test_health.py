@@ -143,6 +143,22 @@ class SummaryTest(unittest.TestCase):
         self.assertEqual(len(checks), len(health.CHECKS))
 
 
+
+class RoundTest(unittest.TestCase):
+    def test_a_command_runs_once_per_round(self):
+        calls = []
+        system = health.System()
+        system._run = lambda cmd, timeout: calls.append(cmd) or (0, "out")
+        self.assertEqual(system.run(["pw-dump"]), (0, "out"))
+        self.assertEqual(system.run(["pw-dump"]), (0, "out"))
+        system.run(["pw-cli", "ls"])
+        self.assertEqual(calls, [["pw-dump"], ["pw-cli", "ls"]])
+
+    def test_checks_keep_their_order(self):
+        checks = health.run_all(FakeSystem())
+        self.assertEqual([c.id for c in checks], [c.id for c in health.run_all(FakeSystem())])
+        self.assertEqual(len({c.id for c in checks}), len(health.CHECKS))
+
 if __name__ == "__main__":
     unittest.main()
 

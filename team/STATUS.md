@@ -62,6 +62,12 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
       Not shown to happen; check with a start/stop stress on the tablet. (c) 0003 comments are wrong (cg default is 31 not 0; obgrid is 10-bit scale, code clamps to
       255): fix them in a NEW patch or in 0022, which uses those very lines as context (editing 0003 broke the series). Checked and NOT a bug: the unguarded
       `/ refVariance_` in 0001 (a flat reference followed by detail should rescan; 0/0 is NaN, which compares false).
+- [~] T-21 claude — Camera on/off storms: every profile switch of TuneD 2.28 on bootc runs rpm-ostree + bootc and remounts the root fs; 50 quick camera
+      restarts left the tablet unreachable until forced off (2026-12-03). `camboost` now keeps the hold 20 s after the camera stops (unit-tested). To try on the
+      tablet after the next image: open/close a camera quickly, journal must show one hold and one release. Upstream TuneD has no switch to skip the bootc call.
+- [~] T-22 claude — Speed: `overdrivectl` loads modules lazily (pen/nfc 0.22 s -> 0.10 s on the tablet), health checks run side by side with commands run once
+      per round (status 0.63 s -> 0.37 s, same output). Measured from a copy in /var/tmp; arrives with the next image. Not measured yet: camera app start (needs the
+      owner's desktop session), settings pages' load time.
 - [ ] T-17 agent — Read the libcamera patches not yet read line by line (0001 AF scan, 0003 BLC, 0004 CCM, 0005 crash fixes, the LiveProfile reader,
       the rest of 0028).
 

@@ -9,6 +9,8 @@ import json
 import os
 import re
 import subprocess
+import threading
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict, dataclass
 
 OK, WARN, FAIL, NA = "ok", "warn", "fail", "na"
@@ -19,6 +21,11 @@ MOK_CERT = "/usr/share/surface-overdrive/mok.der"
 
 class System:
     """Reads files and runs commands on the real machine."""
+
+    def __init__(self):
+        self._lock = threading.Lock()
+        self._running = {}          # command -> lock, so that two checks asking for it at once run it once
+        self._done = {}             # command -> (exit code, output)
 
     def read(self, path):
         try:
@@ -37,6 +44,17 @@ class System:
         return sorted(glob.glob(pattern))
 
     def run(self, cmd, timeout=8):
+        """A command's exit code and output. One System serves one round of checks, so the same command is run once per
+        round (two checks read pw-dump: 50 ms each on the tablet)."""
+        key = tuple(cmd)
+        with self._lock:
+            lock = self._running.setdefault(key, threading.Lock())
+        with lock:
+            if key not in self._done:
+                self._done[key] = self._run(cmd, timeout)
+            return self._done[key]
+
+    def _run(self, cmd, timeout):
         try:
             r = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout)
             return r.returncode, (r.stdout + r.stderr).strip()
@@ -296,8 +314,11 @@ CHECKS = (check_modules, check_kernel_match, check_libcamera, check_cameras, che
 
 
 def run_all(system=None):
+    """Every check, in order. They run side by side: most of their time is spent waiting for other programs (mokutil
+    alone takes 0.2 s on the tablet), so a round went from 0.4 s to the time of its slowest check."""
     system = system or System()
-    return [fn(system) for fn in CHECKS]
+    with ThreadPoolExecutor(max_workers=len(CHECKS)) as pool:
+        return list(pool.map(lambda fn: fn(system), CHECKS))
 
 
 def overall(checks):
