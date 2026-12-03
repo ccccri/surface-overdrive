@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-03 — claude — Health check of CI and updates after ten days
+**Request:** The owner had not looked at the repository for a while: are there bugs to fix, is the tablet taking the updates well?
+**Done:** `actions/checkout@v4` -> `@v5` (GitHub warned in every run that the Node 20 actions are deprecated); the push also replaces the build cancelled last night.
+**Verified:** CI: every build from 2026-11-24 to 2026-12-01 green (no run on 12-02); the scheduled run of 12-03 hit the 2 h job limit because Fedora's mirrors served
+packages at 80-160 KiB/s (several 4-7 minute downloads in the log), not because of our code. In the green build of 12-01 (kernel 7.3.6, Plasma 6.8.3): every patcher
+reports `patched:`, libcamera and plasma-keyboard are `.overdrive1`, no `warning:` was printed. No open issues. The tablet was not reachable (LAN or Tailscale), so whether it
+installed the images of the last ten days is not verified.
+**Not done / open:** T-20 (needs the tablet), T-03 lock screen, T-04, T-07, T-08.
+**Next:** when the tablet is on, `rpm-ostree status` there; then T-20(b).
+
 ## 2026-11-23 — claude — OpenCode paused; re-check of recent work and builds
 **Request:** Pause the collaboration with OpenCode (Claude works alone), re-check the latest tasks and fixes, check the builds, report what is left.
 **Done:** D-028; the OpenCode dashboard was stopped, no OpenCode job runs. STATUS updated (tablet image, T-03 half done).
