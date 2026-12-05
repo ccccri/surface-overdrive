@@ -169,3 +169,6 @@ Also: `HoldProfile` called over ssh fails with "Invalid bus name: may not be emp
 
 Until the owner logs in, the login manager's own PipeWire/WirePlumber (user `plasmalogin`) holds the cameras; an ssh login starts the owner's PipeWire, which
 then sees no camera and `overdrivectl status` says "missing: rear, front". Not a fault: check `loginctl list-sessions` for a `greeter` before chasing it.
+
+## 2026-12-05 - disk cleanup (claude, from bazzite-reset)
+- Raw data moved to `/run/media/system/Hard_Disk/archivio-progetti/surface-overdrive/` (same relative paths). Signing keys now in ~/Claude/_chiavi/surface-overdrive/ (symlinked). Image tar deleted. build/dev-key restored as a link.
