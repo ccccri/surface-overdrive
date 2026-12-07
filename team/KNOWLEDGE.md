@@ -184,3 +184,15 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   working on the Go. For the Pro 7+ the wiki says the IR LED hangs off the sensor's strobe output and mainline's pattern lights it every other
   frame (and a regulator name mismatch): check both on the Go before relying on either.
 - Confirmation: KDE's lock and login screens cannot ask for it; a face match unlocks at once.
+
+### Tried on the tablet (2026-12-07, image 45.20261203.0)
+
+- The infrared sensor **streams**: enable the link `"ov7251 3-0060":0 -> "ipu3-csi2 2":0`, set `Y10_1X10/640x480` on the sensor and both CSI-2 pads,
+  capture `ip3y` on `/dev/video2` (stride 832; 25 pixels of 10 bits, little endian, in each 32 bytes). The seat user may do all this without root.
+  Controls on the sensor subdevice: exposure (default 504), gain (16-1023). Kernel logs a few `DPHY synchronization error` at start; frames arrive.
+  With the driver's defaults the frames are almost black (mean 6 of 255): no IR light.
+- Gaze's source has what the Go needs, made for the Surface Pro 4 (`crates/gaze-core/ir-profiles/i2c/surface-pro4-ov7251.toml`): capture node
+  `/dev/video42` named `Surface IR Camera` fed by a bridge, marker `/run/surface_ir_bridge_dev` (root-owned; source node, then optionally the
+  sink), emitter = register 0x3005 bit 3 of `i2c-INT347E:00` at 0x60, written by gazed through `i2c-dev`. The virtual node must not be writable
+  by the seat user (no `uaccess` ACL). Whether the Go's LED is on that bit: `tools/dev/ir_probe.py` (not yet run as root).
+- v4l2loopback is not in the Kinoite image.

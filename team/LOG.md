@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Face unlock: the infrared sensor streams; LED probe prepared (unfinished)
+**Request:** ssh restored; the goal is face unlock with the infrared camera.
+**Done:** `tools/dev/ir_probe.py`; copied with media-ctl and v4l2-ctl to the tablet's `/var/tmp`. KNOWLEDGE "Face unlock". T-25 added.
+**Verified:** tried on the tablet as the user: IR frames captured (dark without LED), sensor link left disabled as before; the probe's capture phases run (register writes refused without root, as expected). Gaze bridge and emitter facts by reading its source. Not verified: the LED.
+**Not done / open:** T-25, then module, bridge, image integration (T-23).
+**Next:** owner runs the probe.
+
 ## 2026-12-07 — claude — Face unlock: research only, blocked on ssh (unfinished)
 **Request:** Make face unlock work on the tablet and put it in the image.
 **Done:** Notes only (T-23, T-24, KNOWLEDGE "Face unlock", USER_STEPS). No code, nothing changed on the tablet.

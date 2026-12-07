@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock (T-23, asked 2026-12-07) is first, blocked on ssh:** the tablet answers but refuses the PC's login (`team/USER_STEPS.md`, face unlock).
+**Face unlock with the infrared camera (T-23) is first.** The sensor streams; the owner runs the LED probe (`team/USER_STEPS.md`, face unlock), then bridge, module and image.
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
@@ -33,15 +33,17 @@ Status: `[x]` done · `[ ]` to do · `[~]` in progress · `[!]` blocked. Owner: 
 IDs are never reused: refer to them in log entries and commit messages (`git log --grep T-05`).
 
 ### Waiting for the user
-- [ ] T-24 user — Give the PC an ssh key for the tablet again (`team/USER_STEPS.md`, face unlock). Blocks T-23.
+- [x] T-24 user — ssh key for the tablet restored (2026-12-07).
+- [ ] T-25 user — Run the infrared LED probe on the tablet and send its three lines (`team/USER_STEPS.md`, face unlock).
 - [~] T-03 user — Update and restart the tablet (done: 45.20261123.0), then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 2).
 - [ ] T-04 user — Camera stall test in daylight with sharpness above zero (`team/USER_STEPS.md` 3).
 - [ ] T-05 user — List of the KDE settings they want as defaults of the image (feature #28 in `docs/FEATURES.md`); nothing to do until they send it.
 - [ ] T-06 user — Publish the Firefox voice search extension on addons.mozilla.org (`docs/voice-search-amo.md`).
 
 ### To do (agents)
-- [!] T-23 claude — Face unlock with Gaze in the image, lock and login screens, password and PIN/pattern kept, off until the owner enables it.
-      First on the tablet: can the IR sensor (ov7251) stream and does its LED light? If yes IR, else the front RGB camera. Facts in `team/KNOWLEDGE.md` "Face unlock".
+- [~] T-23 claude — Face unlock with Gaze in the image, lock and login screens, password and PIN/pattern kept, off until the owner enables it.
+      Infrared is the owner's goal (2026-12-07). Pieces: v4l2loopback module (CI-built, signed), a small C bridge to `/dev/video42`, udev and
+      i2c-dev config, Gaze packages and PAM. Facts in `team/KNOWLEDGE.md` "Face unlock".
 - [ ] T-07 agent — Look by eye, on the tablet, at the patched parts of Plasma 6.8.3: lock screen, desktop edit hold, Force Quit in the
       task manager, Brightness popup, Discover (the settings pages are done). The CI log says which patches applied (`patched:` / `skipped:` lines).
 - [~] T-08 agent — Beta `beta/auto-brightness`: try it by day on the tablet (`overdrivectl brightness auto dry`, then `on`), look at the curve
