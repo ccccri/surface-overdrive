@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock with the infrared camera (T-23) is first.** The sensor streams and sees well in daylight; the IR LED is not found yet (probably on the TPS68470, `team/KNOWLEDGE.md`). Then bridge, module, image.
+**Face unlock with the infrared camera (T-23) is first.** Sensor and IR LED work from user space (`team/KNOWLEDGE.md`). Next: the owner's yes for Gaze's package repository in the image (T-26), then module, bridge, image.
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
@@ -34,6 +34,7 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 
 ### Waiting for the user
 - [x] T-24 user — ssh key for the tablet restored (2026-12-07).
+- [ ] T-26 user — Yes or no: the CI image installs Gaze from its maker's package repository (root, PAM) and the work is pushed to `main`.
 - [x] T-25 user — LED probe run (2026-12-07): the sensor's strobe registers light nothing.
 - [~] T-03 user — Update and restart the tablet (done: 45.20261123.0), then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 2).
 - [ ] T-04 user — Camera stall test in daylight with sharpness above zero (`team/USER_STEPS.md` 3).

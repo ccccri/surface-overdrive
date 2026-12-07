@@ -204,5 +204,16 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   an LED here, and the earlier +2 levels were ambient light.
 - The IR sensor is powered by the TPS68470 PMIC (`i2c-INT3472:05` on `/dev/i2c-2`, shared with the rear sensor and its focus motor). The
   TPS68470 has a flash LED driver with an `S_STROBE` input (TI datasheet SLVSCJ1B: WLEDMAXT 0x2D, WLEDMAXF 0x2F, WLEDC1/2 0x34/0x35, 32.5 mA
-  steps, WLEDCTL 0x36). Hypothesis, not tried: the IR LED is on it.
+  steps, WLEDCTL 0x36). The IR LED is on it: see below.
 - From the desktop app's container: `distrobox-host-exec ssh surface ...`.
+
+### The infrared LED, found and working (2026-12-07, tried on the tablet)
+
+- It is the LED of **channel 2** of the TPS68470 flash driver (address 0x4d on the bus of `i2c-INT3472:05`, REVID reg 0xff = 0x21), triggered by
+  the sensor's strobe through `S_STROBE`. Linux configures nothing there (all WLED registers are zero).
+- While the sensor streams: PMIC `0x2f=06` (flash max 195 mA), `0x35=06` (channel 2), `0x36=0c` (flash mode, level trigger, enable, channel 1
+  disabled); sensor `0x3005=08`, `0x3b81=ff` (every frame), `0x3b8e:0x3b8f` = pulse width in lines (default 0x001a, hardly visible; 0x0118 bright).
+  Off: PMIC `0x36`, `0x35`, `0x2f` = 0. The chip cuts any pulse at 37 ms (WLEDTO default), so a stuck strobe cannot leave it on.
+- Mean frame level at exposure 504, gain 64: 11 off, 67 with width 0x011a. Torch mode (`0x36=0d` with `0x2d`, `0x35`) also works.
+- Gaze's I2C emitter profile only writes 0x3005 and cannot light it: the bridge must drive the LED (`emitter_enabled = false`).
+- The desktop app's container has no git: run `git` and `tools/handoff.py` through `distrobox-host-exec`.

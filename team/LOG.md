@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Infrared LED found: TPS68470 channel 2, strobed by the sensor
+**Request:** Make the infrared camera work for face unlock.
+**Done:** Notes only; experiments with temporary scripts in the tablet's /var/tmp. LED registers off and sensor link disabled again.
+**Verified:** on the tablet: torch and sensor-strobed flash raise the frame level; one pair of frames confirms the light on the owner (deleted). Not tried: a dark room, Gaze, any image change.
+**Not done / open:** module (v4l2loopback, signed), bridge to /dev/video42 with LED and auto gain, udev, Gaze in the image, switch to enable it (T-23). T-26.
+**Next:** the owner's answer to T-26.
+
 ## 2026-12-07 — claude — Infrared picture is good; LED not on the sensor registers (unfinished)
 **Request:** Make the infrared camera work for face unlock.
 **Done:** Notes only; temporary scripts in the tablet's /var/tmp (`ir_probe.py`, `ir_sweep.py`, media-ctl, v4l2-ctl). The owner gave the seat user access to `/dev/i2c-3` until restart.
