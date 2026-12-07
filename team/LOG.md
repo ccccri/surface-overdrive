@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Face unlock: research only, blocked on ssh (unfinished)
+**Request:** Make face unlock work on the tablet and put it in the image.
+**Done:** Notes only (T-23, T-24, KNOWLEDGE "Face unlock", USER_STEPS). No code, nothing changed on the tablet.
+**Verified:** ssh to the tablet: "Permission denied (publickey...)". A further look at keys and host was refused by the harness's permission check and not retried. Gaze facts by reading its docs; sensor facts from the old chats.
+**Not done / open:** everything on the tablet (IR streaming, LED, Gaze with libcamera) and the image integration.
+**Next:** owner restores ssh (T-24), then probe the IR sensor.
+
 ## 2026-12-03 — claude — Tablet check, camera storm found and damped, faster overdrivectl and health checks
 **Request:** The owner switched the tablet on: check it; then look everywhere for speed-ups and optimisations.
 **Done:** Tablet: image 45.20261201.0 (newest), every health check ok. T-20(b) stress (fifty quick camera stream starts/stops) made the tablet unreachable;

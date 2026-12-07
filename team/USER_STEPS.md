@@ -34,3 +34,8 @@ Healthy output: a frame count for every second for about ten seconds. If the cou
 
 - The **temporary administrator password** of the tablet, when a step needs root. It is used from the conversation only and is never stored; change it when the work is finished if you like.
 - A restart of the tablet, a lock-screen check, a charge: whatever needs hands.
+
+## Face unlock: ssh from the PC to the tablet (T-24)
+
+The tablet refuses the PC's login (2026-12-07) and no default key was seen in the PC's `~/.ssh`. In a terminal on the PC, tablet on:
+`ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 && ssh-copy-id -i ~/.ssh/id_ed25519.pub surface` (asks for the tablet's password).

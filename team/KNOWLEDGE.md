@@ -172,3 +172,15 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
 
 ## 2026-12-05 - disk cleanup (claude, from bazzite-reset)
 - Raw data moved to `/run/media/system/Hard_Disk/archivio-progetti/surface-overdrive/` (same relative paths). Signing keys now in ~/Claude/_chiavi/surface-overdrive/ (symlinked). Image tar deleted. build/dev-key restored as a link.
+
+## Face unlock (research of 2026-12-07, nothing tried on the tablet)
+
+- Tool: Gaze (github.com/GunduLabs/gaze), in use on the owner's PC since 2026-12-07 (`~/Claude/gaze-face-auth`, 0.6.1, `gaze` + `gaze-kde`,
+  `gaze-kde-pam` wires the lock and login screens). Howdy needs Python 3.14 and does not install on Fedora 45.
+- Gaze opens physical V4L2 nodes only (docs, configuration guide). RGB `primary` falls back to `libcamerasrc` when the camera needs libcamera.
+  For IPU3 infrared the docs describe a bridge: CIO2 stream into a v4l2loopback node plus a root-owned marker file (`ir_source_marker`,
+  `ir_source_driver`); their recipe is for the Surface Pro 4. Which pixel formats `ir` accepts was not found: read `crates/gaze-core/src`.
+- The Go's IR sensor ov7251 (INT347E) binds to its driver (old chats, 2026-09-30); it was never streamed. linux-surface's wiki lists it as not
+  working on the Go. For the Pro 7+ the wiki says the IR LED hangs off the sensor's strobe output and mainline's pattern lights it every other
+  frame (and a regulator name mismatch): check both on the Go before relying on either.
+- Confirmation: KDE's lock and login screens cannot ask for it; a face match unlocks at once.
