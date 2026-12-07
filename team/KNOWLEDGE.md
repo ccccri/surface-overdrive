@@ -196,3 +196,13 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   sink), emitter = register 0x3005 bit 3 of `i2c-INT347E:00` at 0x60, written by gazed through `i2c-dev`. The virtual node must not be writable
   by the seat user (no `uaccess` ACL). Whether the Go's LED is on that bit: `tools/dev/ir_probe.py` (not yet run as root).
 - v4l2loopback is not in the Kinoite image.
+
+### Infrared image and LED (2026-12-07)
+
+- With exposure 1700 and gain 255 the IR sensor gives a sharp picture of a face in ordinary room daylight: no illuminator needed there.
+- On the Go, sensor register 0x3005=08 with 0x3b81=ff changes nothing (identical frames): the Surface Pro 4 / Pro 7+ recipe does not light
+  an LED here, and the earlier +2 levels were ambient light.
+- The IR sensor is powered by the TPS68470 PMIC (`i2c-INT3472:05` on `/dev/i2c-2`, shared with the rear sensor and its focus motor). The
+  TPS68470 has a flash LED driver with an `S_STROBE` input (TI datasheet SLVSCJ1B: WLEDMAXT 0x2D, WLEDMAXF 0x2F, WLEDC1/2 0x34/0x35, 32.5 mA
+  steps, WLEDCTL 0x36). Hypothesis, not tried: the IR LED is on it.
+- From the desktop app's container: `distrobox-host-exec ssh surface ...`.

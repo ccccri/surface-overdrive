@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Infrared picture is good; LED not on the sensor registers (unfinished)
+**Request:** Make the infrared camera work for face unlock.
+**Done:** Notes only; temporary scripts in the tablet's /var/tmp (`ir_probe.py`, `ir_sweep.py`, media-ctl, v4l2-ctl). The owner gave the seat user access to `/dev/i2c-3` until restart.
+**Verified:** on the tablet: strobe registers swept with no effect; one pair of frames looked at (deleted, never in the repository). TPS68470 facts by reading TI's datasheet.
+**Not done / open:** LED test on the PMIC (needs the owner's yes), then module, bridge, image (T-23).
+**Next:** torch mode at the lowest current on the TPS68470.
+
 ## 2026-12-07 — claude — Face unlock: the infrared sensor streams; LED probe prepared (unfinished)
 **Request:** ssh restored; the goal is face unlock with the infrared camera.
 **Done:** `tools/dev/ir_probe.py`; copied with media-ctl and v4l2-ctl to the tablet's `/var/tmp`. KNOWLEDGE "Face unlock". T-25 added.
