@@ -150,6 +150,14 @@ FROM registry.fedoraproject.org/fedora:${FEDORA} AS gaze
 COPY ci/build_gaze.sh ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /src/ci/
 RUN /src/ci/build_gaze.sh /out
 
+# ---- Gaze's page in System Settings with the switch of face unlock (ci/patch_gaze.py kcm), built against this Plasma
+FROM ${BASE} AS gazekcm
+RUN dnf5 -y install --setopt=install_weak_deps=False cmake extra-cmake-modules gcc-c++ make gettext qt6-qtbase-devel \
+        qt6-qtdeclarative-devel kf6-kcoreaddons-devel kf6-ki18n-devel kf6-kcmutils-devel kf6-kirigami-devel && dnf5 clean all
+COPY --from=gaze /out/kde-src /src
+RUN cmake -S /src/integrations/kde/kcm -B /build -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/usr -DKDE_INSTALL_USE_QT_SYS_PATHS=ON \
+    && cmake --build /build && install -D -m 0755 "$(find /build -name kcm_gaze.so)" /out/kcm_gaze.so
+
 # ---- The bridge from the infrared camera and its LED to the virtual camera (ir/)
 FROM ${BASE} AS irbridge
 RUN dnf5 -y install --setopt=install_weak_deps=False gcc glibc-devel kernel-headers && dnf5 clean all
@@ -313,10 +321,11 @@ RUN dnf5 -y remove pipewire-config-raop && dnf5 clean all && ! test -e /usr/shar
 RUN dnf5 -y install --setopt=install_weak_deps=False waydroid && dnf5 clean all \
     && test -f /usr/share/dbus-1/system.d/id.waydro.Container.conf && rpm -q waydroid-selinux
 RUN ldd /usr/lib64/ladspa/overdrive_denoise.so | grep -q "librnnoise.*=> /"
-# Face unlock, off until the owner turns it on (Screen Locking page, or `overdrivectl face on`): Gaze with our daemon and command
+# Face unlock, off until the owner turns it on (the switch on Gaze's page, or `overdrivectl face on`): Gaze with our daemon and command
 # line and Fedora's ONNX Runtime, set up for the Surface's two cameras (src/overdrive/face.py). The package wires Plasma's lock
 # screen when installed: taken back here. The checks stop the build when a new Gaze no longer fits (D-029).
-COPY --from=gaze /out/ /tmp/gaze/
+COPY --from=gaze /out/bin/ /tmp/gaze/
+COPY --from=gazekcm /out/kcm_gaze.so /tmp/gaze/
 COPY ci/gundulabs.repo ci/gundulabs-repo.asc src/overdrive/face.py /tmp/gaze/
 RUN set -eux; \
     cp /tmp/gaze/gundulabs-repo.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; cp /tmp/gaze/gundulabs.repo /etc/yum.repos.d/; \
@@ -324,6 +333,8 @@ RUN set -eux; \
     dnf5 -y install --setopt=install_weak_deps=False "gaze-$v" "gaze-kde-$v" onnxruntime; \
     rm /etc/yum.repos.d/gundulabs.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; \
     install -m 0755 /tmp/gaze/gazed /usr/bin/gazed; install -m 0755 /tmp/gaze/gaze /usr/bin/gaze; \
+    kcm=/usr/lib64/qt6/plugins/plasma/kcms/systemsettings/kcm_gaze.so; test -f "$kcm"; install -m 0755 /tmp/gaze/kcm_gaze.so "$kcm"; \
+    grep -qa refreshSurfaceFace "$kcm"; \
     /usr/bin/gaze-kde-pam disable; \
     if grep -rl pam_gaze /etc/pam.d /usr/lib/pam.d; then echo "error: Gaze is still on a PAM stack"; exit 1; fi; \
     # no stamp: a tablet whose configuration was changed in Gaze's page keeps it, and gets these settings at gazed's next start

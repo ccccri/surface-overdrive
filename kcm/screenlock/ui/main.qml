@@ -3,14 +3,11 @@ import QtQuick
 import QtQuick.Controls as QQC2
 import QtQuick.Layouts
 import org.kde.kirigami as Kirigami
-import org.kde.kcmutils as KCMUtils
 import "file:///usr/share/surface-overdrive/unlock" as Unlock
 
 // "Screen Locking": the page of Plasma as it is, with "Unlock with: Password only / PIN / Pattern" added at the end of its form, in
 // its columns. The PIN or pattern works on the lock screen and on the login screen; the password keeps working everywhere (see
 // src/overdrive/unlock.py). Setting or removing one asks for the password of the user, through polkit.
-// Then "Face unlock": the switch of src/overdrive/face.py (Gaze with the front and infrared cameras); faces and Gaze's own
-// settings are on Gaze's page, opened from here.
 Kirigami.Page {
     id: wrapper
 
@@ -25,15 +22,7 @@ Kirigami.Page {
     property string message: ""
     property bool messageIsError: false
 
-    property var face: ({ installed: false, enabled: false, daemon: false, bridge: false, led: "" })   // overdrivectl face
-    property bool faceWorking: false
-
-    function reload() { kcm.call("state", ["unlock"]); kcm.call("faceState", ["face"]) }
-    function setFace(on) {
-        message = ""
-        faceWorking = true
-        kcm.call("faceSet", ["face", on ? "on" : "off"])
-    }
+    function reload() { kcm.call("state", ["unlock"]) }
     function setCode(kind, code) {
         message = ""
         working = true
@@ -47,25 +36,6 @@ Kirigami.Page {
     Connections {
         target: kcm
         function onCallFinished(tag, ok, output, error) {
-            if (tag === "faceState") {
-                try { wrapper.face = JSON.parse(output) } catch (e) {}
-                faceSwitch.checked = wrapper.face.enabled
-                return
-            }
-            if (tag === "faceSet") {
-                wrapper.faceWorking = false
-                // pkexec exits with 126 when the password prompt is closed: nothing changed, nothing to say
-                const cancelled = !ok && /126|dismissed|Not authorized/.test(error)
-                if (!ok && !cancelled) {
-                    wrapper.messageIsError = true
-                    wrapper.message = "Face unlock could not be changed: " + (error.trim() || output.trim() || "unknown error")
-                } else if (ok && faceSwitch.checked) {
-                    wrapper.messageIsError = false
-                    wrapper.message = "Face unlock is on. Add your face with Faces and Security… (faces added before a change of cameras or security level must be added again)."
-                }
-                kcm.call("faceState", ["face"])
-                return
-            }
             if (tag !== "state" && tag !== "set" && tag !== "clear") return
             let answer = null
             try { answer = JSON.parse(output) } catch (e) {}
@@ -208,46 +178,6 @@ Kirigami.Page {
                       : "The password still works everywhere. After five wrong tries only the password unlocks, until it is used once. "
                         + "After logging in with the " + (wrapper.unlock.kind === "pin" ? "PIN" : "pattern")
                         + ", KDE Wallet asks for the password the first time an app needs it."
-            }
-
-            Kirigami.Separator {
-                Kirigami.FormData.isSection: true
-                visible: wrapper.face.installed
-            }
-            QQC2.Switch {
-                id: faceSwitch
-                visible: wrapper.face.installed
-                Kirigami.FormData.label: "Face unlock:"
-                text: "Front and infrared cameras"
-                enabled: !wrapper.faceWorking
-                checked: wrapper.face.enabled
-                onToggled: wrapper.setFace(checked)
-            }
-            QQC2.BusyIndicator {
-                visible: wrapper.faceWorking
-                running: visible
-                Layout.preferredHeight: Kirigami.Units.iconSizes.medium
-            }
-            QQC2.Label {
-                visible: wrapper.face.installed
-                Layout.maximumWidth: Kirigami.Units.gridUnit * 22
-                wrapMode: Text.WordWrap
-                font: Kirigami.Theme.smallFont
-                opacity: 0.8
-                text: wrapper.faceWorking ? "Changing… the first time Gaze downloads its models, which takes a few minutes."
-                      : !wrapper.face.enabled ? "Look at the tablet to unlock the screen, and on the login screen press Enter with the password field empty. The password, PIN and pattern keep working."
-                      : !wrapper.face.daemon ? "On, but Gaze is not running: turn it off and on again, or restart the tablet."
-                      : "Both cameras must recognize you, with open eyes looking at the tablet: in the dark, use the PIN, pattern or password. "
-                        + "The infrared light flashes while the camera looks."
-                        + (wrapper.face.led === "dark" ? " Last time the infrared light lit nothing: tell the Surface Overdrive project."
-                           : wrapper.face.led === "failed" ? " Last time the infrared light could not be switched on." : "")
-            }
-            QQC2.Button {
-                visible: wrapper.face.installed
-                enabled: wrapper.face.enabled && !wrapper.faceWorking
-                text: "Faces and Security…"
-                icon.name: "preferences-desktop-user"
-                onClicked: KCMUtils.KCMLauncher.openSystemSettings("kcm_gaze")
             }
         }
         Item { Layout.preferredHeight: Kirigami.Units.largeSpacing }

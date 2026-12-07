@@ -108,3 +108,15 @@ their maker's repository and rebuilds only `gazed` from the same version's sourc
 uses Fedora's ONNX Runtime). If the patch, the configuration anchors or a check of the Containerfile no longer fit, nothing is published and the owner and the
 agent fix it, as for our kernel modules and libcamera. Known costs, accepted: a stopped build also holds back the other system updates until fixed, and no
 automatic check can tell whether faces are still recognised.
+
+**D-030 · 2026-12-07 · Owner — Face unlock: strictest checks, but it must unlock in the dark; its switch lives on Gaze's page.**
+Gaze runs "maximum" except its "and" policy: custom level with the large models, thresholds 0.6, liveness with the infrared model, eyes on the tablet, TPM; both
+cameras must match, but when the front camera is too dark (or sees no face for half a second) the infrared camera alone decides (`fallback_on_dark`). The owner
+judged the front camera too weak for "and". The switch is at the top of Gaze's own System Settings page (patched, `ci/patch_gaze.py kcm`), not in Screen Locking.
+
+**D-031 · 2026-12-07 · Owner — Test on the tablet before CI.** Changes are installed by hand in the `ostree admin unlock` overlay (as the image will have them) and
+tried there first; the CI build and the update are the final confirmation, not the first test.
+
+**D-032 · 2026-12-07 · Owner — Bazaar replaces Discover entirely (T-28, queued after face unlock).** The look and the curated apps of Bazaar (Universal Blue's
+Flatpak store); Discover removed; the owner would like one app doing both (Bazaar plus system updates), acknowledging it is not easy.
+

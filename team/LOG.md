@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Face unlock: switch on Gaze's page, dark unlock with IR, test install on the tablet (T-23)
+**Request:** the owner: switch must be on Gaze's page, not Screen Locking; strictest security except what stops unlocking in the dark; test on the tablet by
+hand instead of waiting for CI each time; Bazaar replacing Discover entirely (queued, T-28).
+**Done:** Screen Locking page back to 211713a; `ci/patch_gaze.py kcm` adds the switch to Gaze's KCM (tests), `ci/build_gaze.sh` exports the KDE sources,
+Containerfile stage `gazekcm` rebuilds `kcm_gaze.so`; `face.py` level custom (accurate models, 0.6, fallback_on_dark), SETTINGS_VERSION 3; tour rows point at
+Gaze's page; D-030/D-031/D-032; docs. Test bundle `/var/tmp/so-deploy/` copied to the tablet (gazed, gaze, irbridge, patched KCM, libcamera-gstreamer, rootfs).
+**Verified:** unit tests; KCM built in a fedora:45 container (same Qt/KF6 versions as the tablet); deploy.sh syntax checked on the tablet. Not run yet: it needs sudo.
+**Not done / open:** everything of the second round on the tablet; LED cause; health check; Bazaar (T-28).
+**Next:** the owner runs `sudo bash /var/tmp/so-deploy/deploy.sh`, then the switch on Gaze's page, enroll, try; the agent reads the journal.
+
 ## 2026-12-07 — claude — Face unlock, second round: switch, both cameras, LED check, IR camera for apps (T-23)
 **Request:** the owner enrolled (IR only shown, LED not seen) and asked: a graphical switch (always a GUI next to the command), face unlock in the
 Surface Overdrive Tour, a combined RGB + IR scan, very high security (the tablet travels), the LED fixed, the IR camera usable by any app.

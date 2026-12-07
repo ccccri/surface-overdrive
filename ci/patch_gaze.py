@@ -6,6 +6,9 @@
                                 code by processor). The command line and `gaze doctor` have no such variable: for them the
                                 drop-in of gazed's unit that sets it counts too.
 
+  patch_gaze.py kcm <tree>      Gaze's page in System Settings gets the switch of face unlock on this tablet at its top
+                                (`overdrivectl face [on|off]`, src/overdrive/face.py): the owner wants it where Gaze is.
+
 The settings (cameras, security) are not patched here: src/overdrive/face.py writes them, at build time and on the tablet.
 """
 import sys
@@ -25,13 +28,134 @@ def patch_source(text):
     return text.replace(AVX, AVX_PATCHED)
 
 
+# (file in integrations/kde/kcm, anchor, text inserted after the anchor)
+KCM_MARK = "Surface Overdrive (ci/patch_gaze.py kcm)"
+KCM = (
+    ("gazekcm.h", "    Q_PROPERTY(QString testMessage READ testMessage NOTIFY testChanged)\n",
+     "    // %s: face unlock's switch, {installed, enabled, daemon, led, busy, error}\n"
+     "    Q_PROPERTY(QVariantMap surfaceFace READ surfaceFace NOTIFY surfaceFaceChanged)\n" % KCM_MARK),
+    ("gazekcm.h", "    Q_INVOKABLE void testFace();\n",
+     "    QVariantMap surfaceFace() const { return m_surfaceFace; }\n"
+     "    Q_INVOKABLE void refreshSurfaceFace();\n"
+     "    Q_INVOKABLE void setSurfaceFace(bool on);\n"),
+    ("gazekcm.h", "    void testChanged();\n", "    void surfaceFaceChanged();\n"),
+    ("gazekcm.h", "    QTimer m_testReset;\n", "    QVariantMap m_surfaceFace;\n    QString m_surfaceFaceError;\n"),
+    ("gazekcm.cpp", "#include <QFile>\n", "#include <QJsonDocument>\n#include <QJsonObject>\n#include <QProcess>\n"),
+    ("gazekcm.cpp", "K_PLUGIN_CLASS_WITH_JSON(GazeKcm, \"kcm_gaze.json\")\n", """
+// %s: the state of face unlock on this tablet, from overdrivectl
+void GazeKcm::refreshSurfaceFace()
+{
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process]() {
+        QVariantMap state = QJsonDocument::fromJson(process->readAllStandardOutput()).object().toVariantMap();
+        state[QStringLiteral("busy")] = false;
+        state[QStringLiteral("error")] = m_surfaceFaceError;
+        m_surfaceFace = state;
+        process->deleteLater();
+        Q_EMIT surfaceFaceChanged();
+    });
+    process->start(QStringLiteral("/usr/bin/overdrivectl"), {QStringLiteral("face")});
+}
+
+// Turning it on or off asks for the administrator password (polkit); closing that prompt changes nothing and says nothing.
+void GazeKcm::setSurfaceFace(bool on)
+{
+    m_surfaceFaceError.clear();
+    m_surfaceFace[QStringLiteral("busy")] = true;
+    m_surfaceFace[QStringLiteral("error")] = QString();
+    Q_EMIT surfaceFaceChanged();
+    auto *process = new QProcess(this);
+    connect(process, &QProcess::finished, this, [this, process](int code) {
+        const QString detail = QString::fromUtf8(process->readAllStandardError()).trimmed();
+        if (code != 0 && code != 126 && code != 127)
+            m_surfaceFaceError = detail.isEmpty() ? i18n("Face unlock could not be changed") : detail;
+        process->deleteLater();
+        refreshSurfaceFace();
+        refresh(); // the daemon came or went
+    });
+    process->start(QStringLiteral("/usr/bin/overdrivectl"), {QStringLiteral("face"), on ? QStringLiteral("on") : QStringLiteral("off")});
+}
+""" % KCM_MARK),
+    ("ui/main.qml", "    title: i18n(\"Enrolled Faces\")\n", "    Component.onCompleted: kcm.refreshSurfaceFace()\n"),
+    ("ui/main.qml", "    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n", """
+        // %s: face unlock on the lock and login screens of this tablet
+        RowLayout {
+            Layout.fillWidth: true
+            visible: kcm.surfaceFace.installed === true
+            QQC2.Switch {
+                Layout.fillWidth: true
+                text: i18n("Unlock the lock and login screens with your face")
+                enabled: kcm.surfaceFace.busy !== true
+                checked: kcm.surfaceFace.enabled === true
+                onToggled: {
+                    kcm.setSurfaceFace(checked);
+                    checked = Qt.binding(() => kcm.surfaceFace.enabled === true);
+                }
+            }
+            QQC2.BusyIndicator {
+                visible: kcm.surfaceFace.busy === true
+                running: visible
+                implicitHeight: Kirigami.Units.iconSizes.medium
+            }
+        }
+        QQC2.Label {
+            Layout.fillWidth: true
+            visible: kcm.surfaceFace.installed === true
+            wrapMode: Text.WordWrap
+            font: Kirigami.Theme.smallFont
+            color: Kirigami.Theme.disabledTextColor
+            text: kcm.surfaceFace.busy === true
+                  ? i18n("Changing… the first time, Gaze downloads its models: a few minutes.")
+                  : kcm.surfaceFace.enabled !== true
+                  ? i18n("The front and infrared cameras recognize you together; in the dark the infrared camera alone. The password, PIN and pattern keep working.")
+                  : kcm.surfaceFace.daemon !== true
+                  ? i18n("On, but Gaze is not running: turn it off and on again, or restart the tablet.")
+                  : kcm.surfaceFace.led === "dark"
+                  ? i18n("On. The last time, the infrared light lit nothing.")
+                  : kcm.surfaceFace.led === "failed"
+                  ? i18n("On. The last time, the infrared light could not be switched on.")
+                  : i18n("On. Look at the tablet with open eyes; the infrared light flashes while it looks. On the login screen press Enter with the password field empty.")
+        }
+        Kirigami.InlineMessage {
+            Layout.fillWidth: true
+            visible: String(kcm.surfaceFace.error || "").length > 0
+            type: Kirigami.MessageType.Error
+            text: String(kcm.surfaceFace.error || "")
+        }
+""" % KCM_MARK),
+)
+
+
+def patch_kcm(texts):
+    """{file: text} with the switch added; raises ValueError when an anchor is not there exactly once."""
+    out = dict(texts)
+    if KCM_MARK in out.get("ui/main.qml", ""):
+        return out
+    for name, anchor, insert in KCM:
+        text = out[name]
+        if text.count(anchor) != 1:
+            raise ValueError("%s: the anchor %r is not there once" % (name, anchor.strip()[:60]))
+        if name == "ui/main.qml" and anchor.startswith("    title:"):
+            out[name] = text.replace(anchor, insert + anchor)   # before the title
+        else:
+            out[name] = text.replace(anchor, anchor + insert)
+    return out
+
+
 def main(argv):
-    if len(argv) != 2 or argv[0] != "source":
+    if len(argv) != 2 or argv[0] not in ("source", "kcm"):
         print(__doc__, file=sys.stderr)
         return 2
-    path = Path(argv[1]) / "crates/gaze-core/src/cpu.rs"
+    tree = Path(argv[1])
     try:
-        path.write_text(patch_source(path.read_text()))
+        if argv[0] == "source":
+            path = tree / "crates/gaze-core/src/cpu.rs"
+            path.write_text(patch_source(path.read_text()))
+        else:
+            path = tree / "integrations/kde/kcm"
+            names = {name for name, _, _ in KCM}
+            for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
+                (path / name).write_text(text)
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1

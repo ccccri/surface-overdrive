@@ -248,6 +248,13 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
 - Gaze's `rgb = "primary"` means `pipewiresrc`, which a root daemon cannot use; its libcamera fallback takes the first colour camera, possibly the rear one.
   So the front camera is named: `libcamera:\_SB_.PCI0.LNK1`, which needs `libcamerasrc` (our rebuilt `libcamera-gstreamer`, not in Kinoite).
 - Gaze levels: low = "or", medium/high = "fallback_on_dark", maximum = "and" (both cameras must match) with ResNet50 + SCRFD-10G, threshold 0.6.
+  We use level "custom" = maximum's models and thresholds with "fallback_on_dark" (D-030): both cameras when the front picture is bright enough, the IR camera
+  alone when it is below `dark_luma_threshold` or shows no face for 0.5 s.
+- The switch lives in Gaze's own KCM, patched at build (`ci/patch_gaze.py kcm`, stage `gazekcm` in the Containerfile, rebuilt against the base's Qt/KF6 and
+  installed over the RPM's `kcm_gaze.so`). It runs `overdrivectl face on|off` (pkexec). Gaze's page rewrites the whole config file: our keys are re-applied
+  by `face.py` only on a new `SETTINGS_VERSION` or with the switch, so a level picked by the owner in the page stays until then.
+- Test install before CI (D-031): a bundle in `/var/tmp/so-deploy/` (binaries built on the PC, KCM built in a fedora:45 container, deploy.sh) that the owner runs
+  with sudo; it unlocks /usr (overlay, gone at restart).
 - `gaze test` refuses over ssh ("SSH session detected"); `systemd-run --user --pipe --wait gaze test` from the ssh login runs in the user's manager.
 - The IR camera for apps: `/dev/video43` "Surface IR Camera" (GREY 640x480). WirePlumber's camera instance runs the V4L2 monitor too (`hardware.video-capture`
   wants `monitor.v4l2` and `monitor.libcamera`); `93-surface-overdrive-ir-camera.conf` names its node `overdrive_ir_camera`.

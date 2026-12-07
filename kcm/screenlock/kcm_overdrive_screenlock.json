@@ -5,13 +5,13 @@
                 "Name": "ccccri"
             }
         ],
-        "Description": "Lock the screen automatically, and unlock it with a password, a PIN, a pattern or your face",
+        "Description": "Lock the screen automatically, and unlock it with a password, a PIN or a pattern",
         "Icon": "preferences-desktop-user-password",
         "Id": "kcm_overdrive_screenlock",
         "Name": "Screen Locking"
     },
     "X-KDE-KeepAlive": true,
-    "X-KDE-Keywords": "lock,screen,screenlock,lockscreen,password,pin,pattern,unlock,keypad,dots,sleep,resume,login,face,gaze,infrared,camera,biometric",
+    "X-KDE-Keywords": "lock,screen,screenlock,lockscreen,password,pin,pattern,unlock,keypad,dots,sleep,resume,login",
     "X-KDE-System-Settings-Parent-Category": "security-privacy",
     "X-KDE-Weight": 20
 }

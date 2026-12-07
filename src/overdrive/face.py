@@ -1,6 +1,7 @@
 """Face unlock: Gaze (github.com/GunduLabs/gaze) with the front camera and the infrared camera (ir/) together.
 
-Off until the owner turns it on, from the Screen Locking page or `overdrivectl face on`. "On" sets Gaze up for the Surface
+Off until the owner turns it on, with the switch at the top of Gaze's page in System Settings (ci/patch_gaze.py kcm) or
+`overdrivectl face on`. "On" sets Gaze up for the Surface
 (SETTINGS), starts its daemon and puts it on Plasma's lock and login screens with Gaze's own tool (gaze-kde-pam, which can
 take it all back); the password and the PIN or pattern keep working, and sudo and polkit are never touched.
 
@@ -23,11 +24,13 @@ LOGIN_FLAG = "/etc/gaze/login-enabled"  # written by gaze-kde-pam enable-login
 BRIDGE_STATE = "/run/overdrive-irbridge.json"
 # which SETTINGS a configuration has; when the image brings new ones, they are applied once at the next start of gazed
 STAMP = "/etc/gaze/surface-overdrive-settings"
-SETTINGS_VERSION = "2"
+SETTINGS_VERSION = "3"
 
-# The Surface's cameras and the strictest checks Gaze has (the owner's choice, 2026-12-07: the tablet travels).
-# "maximum": the larger models and both cameras must recognise the face ("and"); in the dark the front camera sees
-# nothing, so the face does not unlock there and the PIN, pattern or password is needed.
+# The Surface's cameras and Gaze's strictest checks except one (D-030, the owner, 2026-12-07: the tablet travels, and it must
+# still unlock in a dim room). Like the "maximum" level: the larger models, threshold 0.6, both cameras must recognise the
+# face. Unlike it: when the front camera's picture is too dark, or it sees no face for half a second, the infrared camera
+# alone decides ("fallback_on_dark" instead of "and"). So covering the front camera leaves the infrared check alone, with its
+# own liveness model; a screen shows nothing in infrared.
 SETTINGS = {
     "cameras": {
         "rgb": "libcamera:\\_SB_.PCI0.LNK1",          # the front camera, through libcamera (gazed has no PipeWire session)
@@ -39,7 +42,8 @@ SETTINGS = {
         # gets "Device or resource busy" (image/rootfs/.../91-surface-overdrive-camera-suspend.conf)
         "parallel_capture": "never",
     },
-    "security": {"level": "maximum"},
+    "security": {"level": "custom", "detector": "accurate", "recognizer": "accurate",
+                 "rgb_threshold": 0.6, "ir_threshold": 0.6, "hybrid_policy": "fallback_on_dark"},
     "auth": {"require_attention": True},              # eyes open and on the tablet
     "liveness": {"enabled": True, "ir_model": True},  # photo and screen checks, the infrared one included
     "storage": {"encrypt_templates": True},           # faces sealed with the TPM
@@ -206,7 +210,7 @@ def helper_main(argv=None):
         except RuntimeError as e:
             print("error: %s" % e, file=sys.stderr)
             return 1
-        print("Face unlock is on. Enroll your face in System Settings > Gaze Settings (or: gaze add-face me); "
+        print("Face unlock is on. Enroll your face in System Settings > Gaze (or: gaze add-face me); "
               "faces enrolled before a change of cameras or security level must be enrolled again.")
         return 0
     if argv in (["off"], ["refresh"]):

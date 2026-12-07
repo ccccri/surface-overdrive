@@ -103,8 +103,10 @@ class SettingsTest(unittest.TestCase):
         out = face.set_toml(KCM_CONFIG, face.SETTINGS)
         parsed = tomllib.loads(out)
         self.assertEqual(parsed["cameras"]["rgb"], "libcamera:\\_SB_.PCI0.LNK1")
-        self.assertEqual(parsed["security"]["level"], "maximum")
-        self.assertEqual(parsed["security"]["hybrid_policy"], "")       # the level's own policy ("and")
+        self.assertEqual(parsed["security"]["level"], "custom")
+        self.assertEqual(parsed["security"]["hybrid_policy"], "fallback_on_dark")   # the infrared camera alone in the dark
+        self.assertEqual((parsed["security"]["detector"], parsed["security"]["recognizer"]), ("accurate", "accurate"))
+        self.assertEqual(parsed["security"]["rgb_threshold"], 0.6)
         self.assertTrue(parsed["liveness"]["ir_model"])
         self.assertEqual(parsed["auth"]["abort_if_ssh"], True)
         self.assertEqual(parsed["version"], 1)

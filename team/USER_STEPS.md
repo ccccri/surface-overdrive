@@ -39,10 +39,10 @@ Healthy output: a frame count for every second for about ten seconds. If the cou
 
 Only after an image with face unlock has been built (the agent says so).
 
-1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart.
-2. System Settings > Screen Locking > Face unlock: turn it on (asks for the password; the first time Gaze downloads its models, a few minutes).
-   Same as `overdrivectl face on` in a terminal.
-3. "Faces and Security…" on that page: enroll your face (again if it was enrolled before this update: the cameras and the level changed). Both cameras
+1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart. (2026-12-07: first as a test install, `sudo bash /var/tmp/so-deploy/deploy.sh`, gone at restart.)
+2. System Settings > Gaze: the switch at the top, "Unlock the lock and login screens with your face" (asks for the password; the first time Gaze downloads
+   its models, a few minutes). Same as `overdrivectl face on` in a terminal.
+3. On the same page: enroll your face (again if it was enrolled before this update: the cameras and the level changed). Both cameras
    should be shown, and the square infrared light next to the camera should flash.
 4. Try: lock the screen and look at the tablet; log out and try the login screen (there the face is checked only when you submit: press Enter with the password
    field empty; whether the PIN pad allows that is not known); try again in a dark room. Password, PIN and pattern must keep working.
