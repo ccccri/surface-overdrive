@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock with the infrared camera (T-23) is first.** Sensor and IR LED work from user space (`team/KNOWLEDGE.md`). Next: the owner's yes for Gaze's package repository in the image (T-26), then module, bridge, image.
+**Face unlock with the infrared camera (T-23) is first.** It is in the image (D-029), never tried as a whole. Agent: read the CI log of the build. Owner: T-27 (update, restart, `overdrivectl face on`, enroll, try; `team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed` on the tablet.
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
@@ -34,7 +34,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 
 ### Waiting for the user
 - [x] T-24 user — ssh key for the tablet restored (2026-12-07).
-- [ ] T-26 user — Yes or no: the CI image installs Gaze from its maker's package repository (root, PAM) and the work is pushed to `main`.
+- [x] T-26 user — Yes (2026-12-07): newest Gaze from its maker's repository, build stops on a mismatch (D-029).
+- [ ] T-27 user — Update, restart, turn face unlock on, enroll and try it (`team/USER_STEPS.md`).
 - [x] T-25 user — LED probe run (2026-12-07): the sensor's strobe registers light nothing.
 - [~] T-03 user — Update and restart the tablet (done: 45.20261123.0), then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 2).
 - [ ] T-04 user — Camera stall test in daylight with sharpness above zero (`team/USER_STEPS.md` 3).
@@ -43,8 +44,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 
 ### To do (agents)
 - [~] T-23 claude — Face unlock with Gaze in the image, lock and login screens, password and PIN/pattern kept, off until the owner enables it.
-      Infrared is the owner's goal (2026-12-07). Pieces: v4l2loopback module (CI-built, signed), a small C bridge to `/dev/video42`, udev and
-      i2c-dev config, Gaze packages and PAM. Facts in `team/KNOWLEDGE.md` "Face unlock".
+      Infrared is the owner's goal (2026-12-07). Written and pushed: module, bridge (`ir/`), units, udev, patched Gaze, `overdrivectl face`. Not tried:
+      bridge, ACL removal on `/dev/video42`, SELinux, enrollment, lock and login unlock, dark room. Later: a health check for it. `team/KNOWLEDGE.md` "Face unlock".
 - [ ] T-07 agent — Look by eye, on the tablet, at the patched parts of Plasma 6.8.3: lock screen, desktop edit hold, Force Quit in the
       task manager, Brightness popup, Discover (the settings pages are done). The CI log says which patches applied (`patched:` / `skipped:` lines).
 - [~] T-08 agent — Beta `beta/auto-brightness`: try it by day on the tablet (`overdrivectl brightness auto dry`, then `on`), look at the curve
@@ -86,6 +87,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [x] T-19 claude — Team workflow for Claude Code and OpenCode: `AGENTS.md`, `team/`, `tools/handoff.py` (2026-11-19).
 
 ## Unverified assumptions (check before relying on them)
+
+- Face unlock: everything past the daemon's start (see T-23); that the Containerfile's Gaze step behaves on the Kinoite base as in the plain Fedora test.
 
 - Patch 0049 removes the camera stall (T-02/T-04). Only the cost of sharpening was measured.
 - On the lock screen the keyboard has no clipboard, no Settings and no floating mode: by code and a test of the patch, never seen.

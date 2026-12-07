@@ -102,3 +102,9 @@ The reusable template and the scaffold script live in `~/.claude/skills/team-han
 **D-028 · 2026-11-23 · Owner — OpenCode is paused; Claude Code works alone until the owner says otherwise.**
 The owner paused the collaboration with OpenCode on 2026-11-23. The repository layout (`AGENTS.md`, `team/`, `tools/handoff.py`) stays, so it can resume at any time;
 `tools/dev/oc_job.py` stays as the way to run OpenCode jobs when it does. Agents do not start OpenCode jobs and do not mark tasks `[opencode-ok]` while this holds.
+
+**D-029 · 2026-12-07 · Owner — Face unlock follows Gaze's newest version; a mismatch stops the build.** The image takes the newest `gaze` and `gaze-kde` of
+their maker's repository and rebuilds only `gazed` from the same version's source with our patch (`ci/patch_gaze.py`: the Surface Go has no AVX2, so the daemon
+uses Fedora's ONNX Runtime). If the patch, the configuration anchors or a check of the Containerfile no longer fit, nothing is published and the owner and the
+agent fix it, as for our kernel modules and libcamera. Known costs, accepted: a stopped build also holds back the other system updates until fixed, and no
+automatic check can tell whether faces are still recognised.

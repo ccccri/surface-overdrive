@@ -1,0 +1,8 @@
+#!/usr/bin/python3 -IBS
+# Privileged helper, started through polkit (org.surfaceoverdrive.face): turn face unlock on or off.
+import sys
+
+sys.path.insert(0, "/usr/lib/overdrive/python")
+from overdrive.face import helper_main
+
+sys.exit(helper_main())

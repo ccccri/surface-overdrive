@@ -35,6 +35,14 @@ RUN --mount=type=secret,id=modkey --mount=type=secret,id=modcert \
     python3 /src/ci/build_kmods.py --kver "$KVER" --srpm-dir /srpm \
         --key /run/secrets/modkey --cert /run/secrets/modcert --work /work --out /out
 
+# ---- The virtual camera of face unlock: v4l2loopback, signed like our other modules (ci/build_v4l2loopback.sh)
+FROM kmods AS loopback
+ARG KVER
+RUN dnf -y install --setopt=install_weak_deps=False curl tar gzip && dnf clean all
+COPY ci/build_v4l2loopback.sh /src/ci/
+RUN --mount=type=secret,id=modkey --mount=type=secret,id=modcert \
+    /src/ci/build_v4l2loopback.sh "$KVER" /run/secrets/modkey /run/secrets/modcert /out-loopback
+
 # ---- Stage 3: libcamera rebuilt from Fedora's own package with our patches
 # The version installed in the base image decides which SRPM is rebuilt (same version = same ABI as the PipeWire plugin).
 FROM ${BASE} AS probe
@@ -136,6 +144,19 @@ COPY ladspa /src/ladspa
 RUN mkdir -p /out/usr/lib64/ladspa \
     && gcc -O2 -Wall -Wextra -Werror -fPIC -shared -o /out/usr/lib64/ladspa/overdrive_denoise.so /src/ladspa/overdrive_denoise.c -lrnnoise
 
+# ---- Face unlock: the newest Gaze, its daemon rebuilt so that it runs without AVX2 (ci/build_gaze.sh). Unlike the Plasma
+# patches, a patch that does not fit stops the build (D-029)
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS gaze
+COPY ci/build_gaze.sh ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /src/ci/
+RUN /src/ci/build_gaze.sh /out
+
+# ---- The bridge from the infrared camera and its LED to the virtual camera (ir/)
+FROM ${BASE} AS irbridge
+RUN dnf5 -y install --setopt=install_weak_deps=False gcc glibc-devel kernel-headers && dnf5 clean all
+COPY ir /src/ir
+RUN mkdir -p /out/usr/libexec/overdrive \
+    && gcc -O2 -Wall -Wextra -Werror -o /out/usr/libexec/overdrive/irbridge /src/ir/overdrive_irbridge.c
+
 # ---- The screen rotation animation: KWin's effect with two fixes (kwin-effect/rotation), built against the KWin of the base
 # image (KWin effects have no stable binary interface)
 FROM ${BASE} AS kwineffect
@@ -158,11 +179,12 @@ RUN /src/wallpaper_sizes.sh /out
 FROM ${BASE}
 ARG KVER
 COPY --from=kmods /out/ /
+COPY --from=loopback /out-loopback/ /
 COPY image/rootfs/etc/plymouth/ /etc/plymouth/
 RUN set -eux; \
     test "$(ls /usr/lib/modules)" = "$KVER"; \
     depmod -a "$KVER"; \
-    for m in ov8865 ov5693 nxp_nci nxp_nci_i2c intel_hid; do \
+    for m in ov8865 ov5693 nxp_nci nxp_nci_i2c intel_hid v4l2loopback; do \
         modinfo -k "$KVER" -F filename "$m" | grep -q '/updates/' || { echo "$m does not resolve to updates/"; exit 1; }; \
     done
 # Plymouth's configuration is copied into the initramfs: regenerate it so image/rootfs/etc/plymouth/plymouthd.conf takes effect.
@@ -288,6 +310,26 @@ RUN dnf5 -y remove pipewire-config-raop && dnf5 clean all && ! test -e /usr/shar
 RUN dnf5 -y install --setopt=install_weak_deps=False waydroid && dnf5 clean all \
     && test -f /usr/share/dbus-1/system.d/id.waydro.Container.conf && rpm -q waydroid-selinux
 RUN ldd /usr/lib64/ladspa/overdrive_denoise.so | grep -q "librnnoise.*=> /"
+# Face unlock, off until the owner runs `overdrivectl face on`: Gaze with our daemon and Fedora's ONNX Runtime. The package
+# wires Plasma's lock screen when installed: taken back here. The checks stop the build when a new Gaze no longer fits.
+COPY --from=gaze /out/ /tmp/gaze/
+COPY ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /tmp/gaze/
+RUN set -eux; \
+    cp /tmp/gaze/gundulabs-repo.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; cp /tmp/gaze/gundulabs.repo /etc/yum.repos.d/; \
+    v=$(cat /tmp/gaze/version); \
+    dnf5 -y install --setopt=install_weak_deps=False "gaze-$v" "gaze-kde-$v" onnxruntime; \
+    rm /etc/yum.repos.d/gundulabs.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; \
+    install -m 0755 /tmp/gaze/gazed /usr/bin/gazed; \
+    /usr/bin/gaze-kde-pam disable; \
+    if grep -rl pam_gaze /etc/pam.d /usr/lib/pam.d; then echo "error: Gaze is still on a PAM stack"; exit 1; fi; \
+    python3 /tmp/gaze/patch_gaze.py config /etc/gaze/config.toml; \
+    if systemctl is-enabled gazed.service; then echo "error: gazed is enabled by default"; exit 1; fi; \
+    test -f /usr/lib64/libonnxruntime.so.1; test -f /usr/lib64/security/pam_gaze.so; \
+    for word in ir_source_marker ir_source_driver GAZE_CPU_ORT_PATH; do grep -qa "$word" /usr/bin/gazed; done; \
+    grep -q enable-login /usr/bin/gaze-kde-pam; \
+    if ldd /usr/bin/gazed | grep "not found"; then exit 1; fi; \
+    rm -rf /tmp/gaze; dnf5 clean all
+COPY --from=irbridge /out/ /
 COPY --from=hidbpf /out/ /
 COPY --from=kcm /out/ /
 COPY --from=kwineffect /out/ /

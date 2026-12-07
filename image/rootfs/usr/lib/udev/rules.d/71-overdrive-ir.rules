@@ -1,0 +1,3 @@
+# The infrared loopback node of face unlock: only root may feed it (anyone who could would replay a picture of the owner).
+# The bridge also removes the ACL that logind may add later.
+SUBSYSTEM=="video4linux", ATTR{name}=="Surface IR Camera", TAG-="uaccess", GROUP="video", MODE="0660"

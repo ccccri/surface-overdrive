@@ -217,3 +217,20 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
 - Mean frame level at exposure 504, gain 64: 11 off, 67 with width 0x011a. Torch mode (`0x36=0d` with `0x2d`, `0x35`) also works.
 - Gaze's I2C emitter profile only writes 0x3005 and cannot light it: the bridge must drive the LED (`emitter_enabled = false`).
 - The desktop app's container has no git: run `git` and `tools/handoff.py` through `distrobox-host-exec`.
+
+### Putting it in the image (2026-12-07)
+
+- The Surface Go's CPU has **no AVX/AVX2**. Gaze 0.6.1's `gazed` exits 78 at start without AVX2 (`crates/gaze-core/src/cpu.rs`), even when pointed at
+  Fedora's ONNX Runtime (tried in a container on the tablet). The check exists for their prebuilt runtime only: `ci/patch_gaze.py` accepts
+  `GAZE_CPU_ORT_PATH`, which the unit sets to `/usr/lib64/libonnxruntime.so.1`. The Gaze RPM's scriptlet complains about AVX2 at install: expected.
+- Gaze's RPM wires the lock screen when installed: the Containerfile takes it back (`gaze-kde-pam disable`); `overdrivectl face on` puts it back.
+- v4l2loopback 0.15.1 does not compile on kernel 7.3 (`v4l2_fh_add`); 0.15.4 does.
+- In a Containerfile `RUN` with `set -e`, a failing `! command` does **not** stop the build: write `if command; then exit 1; fi`.
+  The older rpmfusion and noopenh264 checks are written the weak way.
+- Never mount one directory with `:Z` into a second container while the first is using it: it is relabeled and the first gets "Permission denied".
+- Tried in a throwaway container on the tablet (2026-12-07): the patched `gazed` 0.6.1 with Fedora's ONNX Runtime 1.26 loads its models and listens on D-Bus,
+  no illegal instruction (inference on a face not run). It exits 77 without a TPM; the tablet has `/dev/tpmrm0`.
+- `gaze-kde-pam` on copies of the tablet's PAM files: lock screen = a block in `/etc/pam.d/kde-fingerprint`; `disable` leaves the file identical. Login =
+  a **copy** of `/usr/lib/pam.d/plasmalogin` in `/etc/pam.d` with Gaze after our PIN line; the face is checked **when the form is submitted** (Plasma Login
+  Manager has no up-front biometric service here). The copy would hide later vendor changes: `face refresh` (ExecStartPre of `gazed`) makes it anew.
+  `gaze-kde-pam` honors `GAZE_KDE_*` variables for the paths, so it can be tried on copies without root.

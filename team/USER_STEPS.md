@@ -35,12 +35,15 @@ Healthy output: a frame count for every second for about ten seconds. If the cou
 - The **temporary administrator password** of the tablet, when a step needs root. It is used from the conversation only and is never stored; change it when the work is finished if you like.
 - A restart of the tablet, a lock-screen check, a charge: whatever needs hands.
 
-## Face unlock: ssh from the PC to the tablet (T-24, done 2026-12-07)
+## Face unlock: turn it on and try it (T-27)
 
-The tablet refuses the PC's login (2026-12-07) and no default key was seen in the PC's `~/.ssh`. In a terminal on the PC, tablet on:
-`ssh-keygen -t ed25519 -f ~/.ssh/id_ed25519 && ssh-copy-id -i ~/.ssh/id_ed25519.pub surface` (asks for the tablet's password).
+Only after an image with face unlock has been built (the agent says so).
 
-## Face unlock: does the infrared LED light? (T-25)
+1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart.
+2. In a terminal on the tablet: `overdrivectl face on` (asks for the password; the first time Gaze downloads its models, a few minutes).
+3. Enroll your face: System Settings > Gaze Settings, or `gaze add-face me`. The square infrared light next to the camera should come on.
+4. Try: lock the screen and look at the tablet; log out and try the login screen (there the face is checked only when you submit: press Enter with the password
+   field empty; whether the PIN pad allows that is not known); try again in a dark room. Password, PIN and pattern must keep working.
+5. Tell the agent what happened. To take it all back: `overdrivectl face off`.
 
-Tablet on, screen facing you. In a terminal on the PC (asks for the tablet's sudo password):
-`ssh -t surface sudo python3 /var/tmp/ir_probe.py` — send the three lines it prints. `/var/tmp` survives restarts; the script is `tools/dev/ir_probe.py`.
+Know before using it: Plasma cannot ask for a confirmation, so a recognised face unlocks at once.

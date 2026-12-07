@@ -2,6 +2,15 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-07
+
+- **Face unlock with the infrared camera, off until you turn it on** (`overdrivectl face on`). [Gaze](https://github.com/GunduLabs/gaze) is in the image for
+  the lock and login screens, fed by our bridge from the infrared sensor, which also drives the square infrared LED. Password, PIN and pattern keep working;
+  `sudo` is not touched. The image follows Gaze's newest version and the build stops if our patch no longer fits.
+  On the login screen the face is checked when you submit the form, not on its own.
+  Verified: the infrared sensor streams and the LED lights (with test scripts), and the rebuilt Gaze daemon starts on the Surface's processor (in a test
+  container). **Not yet tried**: the bridge, Gaze with it, enrolling and unlocking.
+
 ## 2026-12-03
 
 - **Camera boost no longer flips the power profile on every camera restart.** Each profile change on this system runs rpm-ostree and bootc and remounts

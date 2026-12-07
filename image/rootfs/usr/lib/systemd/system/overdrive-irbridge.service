@@ -1,0 +1,20 @@
+[Unit]
+Description=Surface Go infrared camera for face unlock
+Before=gazed.service
+
+[Service]
+# one loopback node of fixed number and name: Gaze is configured for it; two buffers, so that blanking them leaves no old face
+ExecStartPre=/usr/sbin/modprobe i2c-dev
+ExecStartPre=/usr/sbin/modprobe v4l2loopback video_nr=42 "card_label=Surface IR Camera" exclusive_caps=1 max_buffers=2
+ExecStart=/usr/libexec/overdrive/irbridge
+Restart=on-failure
+RestartSec=5
+NoNewPrivileges=yes
+ProtectSystem=strict
+ProtectHome=yes
+ReadWritePaths=/run
+PrivateNetwork=yes
+RestrictAddressFamilies=AF_UNIX
+
+[Install]
+WantedBy=multi-user.target

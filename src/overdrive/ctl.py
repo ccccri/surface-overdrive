@@ -21,8 +21,8 @@ class _Lazy:
         return getattr(importlib.import_module(self._name, __package__), attr)
 
 
-maintenance, camera, health, helper, pen, sensors, unlock = (_Lazy("." + n) for n in
-                                                              ("maintenance", "camera", "health", "helper", "pen", "sensors", "unlock"))
+face, maintenance, camera, health, helper, pen, sensors, unlock = (_Lazy("." + n) for n in
+                                                              ("face", "maintenance", "camera", "health", "helper", "pen", "sensors", "unlock"))
 eq, mic, pw, sounds = (_Lazy(".audio." + n) for n in ("eq", "mic", "pw", "sounds"))
 
 HELPER = "/usr/libexec/overdrive/helper"
@@ -42,6 +42,7 @@ USAGE = """usage: overdrivectl <command>
   report                   write a report of the state and the logs for a bug report
   sensors                  battery, light sensor, motion and device facts, in JSON
   unlock [set pin|pattern | clear]   PIN or pattern that also unlocks the screen, in JSON (set: the code on standard input)
+  face [on|off]            face unlock with the infrared camera on the lock and login screens, in JSON
   camera <front|rear> describe | set <key> <value> | reset [<key>] | ui <key> <value> | restart
          | preset save|apply|rename|delete|duplicate <args>    live camera settings, answers in JSON
 """
@@ -311,6 +312,8 @@ def main(argv=None):
         return 0
     if argv and argv[0] == "unlock":
         return unlock_command(argv[1:])
+    if argv and argv[0] == "face":
+        return face.command(argv[1:])
     if argv and argv[0] == "camera":
         return camera_command(argv[1:])
     if not argv or argv[0] in ("-h", "--help") or argv[0] not in helper.ACTIONS:

@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Face unlock integrated in the image (T-23, D-029)
+**Request:** go on: module, bridge and image integration; follow Gaze's newest version and stop the build on a mismatch.
+**Done:** `ir/` bridge, `src/overdrive/face.py` + `overdrivectl face`, polkit action, units, udev rule, `ci/build_gaze.sh`, `ci/patch_gaze.py`,
+`ci/build_v4l2loopback.sh`, Containerfile stages, tests, docs.
+**Verified:** unit tests (297). On the tablet, in a throwaway container: the patched `gazed` starts, loads models, listens; the package-level checks of the
+Containerfile step pass. On the PC: v4l2loopback 0.15.4 builds for the tablet's kernel (throwaway key); `gaze-kde-pam` on copies of the tablet's PAM files.
+**Not done / open:** the image build itself (CI), the bridge on the tablet, enrollment and unlock (T-27). Test leftovers in the tablet's `/var/tmp`
+and a `fedora:45` podman image there; `~/Claude/so-build` on the PC.
+**Next:** read the CI log; then the owner's T-27.
+
 ## 2026-12-07 — claude — Infrared LED found: TPS68470 channel 2, strobed by the sensor
 **Request:** Make the infrared camera work for face unlock.
 **Done:** Notes only; experiments with temporary scripts in the tablet's /var/tmp. LED registers off and sensor link disabled again.

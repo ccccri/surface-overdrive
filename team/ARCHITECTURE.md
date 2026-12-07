@@ -13,7 +13,7 @@ packages, our Python package `overdrive` with its services, our System Settings 
 
 | Path | What it is | Notes |
 | --- | --- | --- |
-| `Containerfile` | The multi-stage image build | Stages: `kernel-src`, `kmods`, `probe`, `libcamera`, `spalibcamera`, `taskmanager`, `login`, `plasmapa`, `powerdevil`, `discover`, `keyboard`, `hidbpf`, `kcm`, `ladspa`, `kwineffect`, `wallpaper`, final. Each patched-RPM stage falls back to stock |
+| `Containerfile` | The multi-stage image build | Stages: `kernel-src`, `kmods`, `loopback`, `probe`, `libcamera`, `spalibcamera`, `taskmanager`, `login`, `plasmapa`, `powerdevil`, `discover`, `keyboard`, `hidbpf`, `kcm`, `ladspa`, `gaze`, `irbridge`, `kwineffect`, `wallpaper`, final. Each patched-RPM stage falls back to stock |
 | `.github/workflows/build-image.yml` | CI: tests, build, push `:45` + dated tag, Issue on failure | MOK key from secrets; `cancel-in-progress: false` |
 | `ci/` | Build helpers: `build_*.sh` (rebuild an RPM with a patch), `patch_*.py` (edit Plasma sources in place), `detect.sh`, `local-build.sh`, `mok.der` (public key) | Each patcher refuses when the file differs and has a test |
 | `patches/kernel/<driver>/` | Patches for `ov5693`, `ov8865`, `nxp-nci`, `intel_hid`, built by `ci/build_kmods.py` from `kmods/modules.toml` | Signed with the MOK key |
@@ -21,6 +21,7 @@ packages, our Python package `overdrive` with its services, our System Settings 
 | `patches/pipewire/` | The PipeWire libcamera plugin patches 0001-0005 (frame rate, drop broken frames, default size, YUY2, one rate per node) | built by `ci/build_spa_libcamera.sh` |
 | `patches/plasma-keyboard/` | One patch against KDE's `plasma-keyboard` v6.8.3 | `tools/dev/keyboard-dev.sh` |
 | `bpf/` | HID-BPF program hiding the pen's fake battery | udev rule in `image/rootfs` |
+| `ir/` | The infrared bridge (`overdrive_irbridge.c`, `irframe.h`): IR sensor and LED to the virtual camera `/dev/video42` Gaze reads | root service, off until face unlock is on |
 | `ladspa/` | `overdrive_denoise.c`: microphone noise suppression on rnnoise | |
 | `kwin-effect/rotation` | Our screen-rotation effect (KWin's Transform effect with fixes) | |
 | `kcm/<page>/` | System Settings pages: `about`, `cameras`, `nfc`, `power`, `screenlock`, `sound`, `tablet`, `updates`; `kcm/common` shares C++ (`overdrivekcm`, monitors, preview) and QML | C++ plugin + `ui/*.qml` |
@@ -49,6 +50,7 @@ packages, our Python package `overdrive` with its services, our System Settings 
 | `nfc/` | `daemon.py` (netlink reader service), `ndef.py`, `tag.py`, `notify.py` (the user's tag notifications) |
 | `sensors.py`, `pen.py` | Battery/light/motion for the About page; pen, digitizer and Bluetooth pen battery |
 | `unlock.py` | PIN and pattern unlock for the screen and login |
+| `face.py` | `overdrivectl face [on\|off]`: the bridge, `gazed` and Gaze on the lock and login screens |
 | `osk.py` | `overdrive-osk-guard`: keyboard stays available on the lock screen. (Not the keyboard itself, which is the Plasma patch) |
 | `wallpaper.py`, `loginwallpaper.py`, `paneldefaults.py`, `welcome.py`, `flatpaks.py`, `bootconfig.py`, `userconfig.py` | Housekeeping services: screen-sized wallpapers, login wallpaper, panel defaults before plasmashell starts, first-login Welcome Center, flatpak preinstall/flags, GRUB/kargs, user settings paths |
 
@@ -62,6 +64,7 @@ Launchers are three lines each (`image/rootfs/usr/bin/overdrive-*`, `usr/libexec
   `temporalDenoise`; IPA: agc, awb, af, blc, lsc, tone mapping, noise reduction).
 - **Audio**: the route service (`overdrive-audio-route`) loads the filter graphs into the real nodes and follows device changes; the Sound page streams control values live.
 - **Updates**: CI image -> `rpm-ostree upgrade` -> restart -> the health watch compares the checks with the image before and may offer the rollback.
+- **Face unlock**: PAM (`pam_gaze`) asks `gazed`, which opens `/dev/video42`; the bridge sees a reader, starts the sensor and the LED, stops when the reader leaves.
 - **Keyboard**: KWin starts `plasma-keyboard` (the input method); our patch adds the floating window, the space-bar gestures, the extra keys (own uinput keyboard), clipboard (Klipper over D-Bus) and emoji.
   The guard `overdrive-osk-guard` flips KWin's virtual keyboard mode while locked.
 

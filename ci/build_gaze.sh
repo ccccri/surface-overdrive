@@ -1,0 +1,22 @@
+#!/bin/bash
+# The newest Gaze of its repository: rebuild its daemon from the same version's source with our patch (ci/patch_gaze.py).
+# Writes <out>/gazed and <out>/version. Anything that does not fit stops the image build (D-029).
+set -euo pipefail
+out=$1
+here=$(dirname "$(readlink -f "$0")")
+
+cp "$here/gundulabs-repo.asc" /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs
+cp "$here/gundulabs.repo" /etc/yum.repos.d/
+version=$(dnf5 -y -q repoquery --repo=gundulabs --latest-limit=1 --queryformat '%{version}' gaze)
+[ -n "$version" ] || { echo "error: no gaze in its repository for this Fedora" >&2; exit 1; }
+echo "gaze $version"
+
+dnf5 -y install --setopt=install_weak_deps=False cargo rust gcc gcc-c++ clang clang-devel opencv-devel libv4l-devel \
+    pam-devel pkgconf-pkg-config tpm2-tss-devel gstreamer1-devel gstreamer1-plugins-base-devel openssl-devel curl tar gzip python3
+mkdir -p /build/gaze "$out"
+curl -fsSL "https://github.com/GunduLabs/gaze/archive/refs/tags/v$version.tar.gz" | tar xz -C /build/gaze --strip-components=1
+python3 "$here/patch_gaze.py" source /build/gaze
+cd /build/gaze
+cargo build --locked -p gazed --release -j"${OVERDRIVE_JOBS:-$(nproc)}"
+install -m 0755 target/release/gazed "$out/gazed"
+echo "$version" > "$out/version"
