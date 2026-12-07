@@ -1,8 +1,40 @@
-"""overdrive.face: the switch of face unlock, with a fake systemctl."""
+"""overdrive.face: the switch of face unlock (fake systemctl) and the settings it writes into Gaze's configuration."""
+import os
+import tempfile
+import tomllib
 import types
 import unittest
 
 from overdrive import face
+
+# the shape Gaze's settings page writes (seen on the tablet, 2026-12-07), shortened
+KCM_CONFIG = '''version = 1
+
+[inference]
+execution_provider = "cpu"
+
+[security]
+level = "medium"
+detector = ""
+hybrid_policy = ""
+
+[cameras]
+rgb = ""
+ir = "/dev/video42"
+emitter_enabled = false
+parallel_capture = "auto"
+
+[auth]
+abort_if_ssh = true
+require_attention = false
+
+[liveness]
+enabled = true
+ir_model = false
+
+[storage]
+encrypt_templates = true
+'''
 
 
 class Fake:
@@ -16,20 +48,31 @@ class Fake:
         return types.SimpleNamespace(returncode=1 if bad else 0, stdout=out, stderr="boom" if bad else "")
 
 
-class FaceTest(unittest.TestCase):
-    def test_enable_runs_every_step(self):
-        run = Fake()
-        face.enable(run, exists=lambda p: True)
+class SwitchTest(unittest.TestCase):
+    def test_enable_sets_up_then_runs_every_step(self):
+        run, setups = Fake(), []
+        face.enable(run, exists=lambda p: True, setup=lambda: setups.append(1))
+        self.assertEqual(setups, [1])
         self.assertEqual(run.calls, list(face.ON))
 
-    def test_enable_never_touches_sudo_or_polkit_pam(self):
+    def test_enable_never_touches_sudo_polkit_or_the_bridge(self):
         self.assertEqual({s[1] for s in face.ON if s[0] == face.PAM_TOOL}, {"enable", "enable-login"})
+        self.assertNotIn(face.BRIDGE_SERVICE, [a for s in face.ON + face.OFF for a in s])
 
     def test_failure_takes_everything_back(self):
         run = Fake(fail=("/usr/bin/gaze-kde-pam enable --force",))
         with self.assertRaisesRegex(RuntimeError, "boom"):
-            face.enable(run, exists=lambda p: True)
+            face.enable(run, exists=lambda p: True, setup=lambda: None)
         self.assertEqual(run.calls[-len(face.OFF):], list(face.OFF))
+
+    def test_bad_configuration_changes_nothing(self):
+        run = Fake()
+
+        def setup():
+            raise ValueError("no")
+        with self.assertRaisesRegex(RuntimeError, "cannot set up"):
+            face.enable(run, exists=lambda p: True, setup=setup)
+        self.assertEqual(run.calls, [])
 
     def test_disable_tries_every_step(self):
         run = Fake(fail=("/usr/bin/gaze-kde-pam disable-login",))
@@ -39,19 +82,59 @@ class FaceTest(unittest.TestCase):
     def test_no_gaze_no_change(self):
         run = Fake()
         with self.assertRaises(RuntimeError):
-            face.enable(run, exists=lambda p: False)
+            face.enable(run, exists=lambda p: False, setup=lambda: None)
         self.assertEqual(run.calls, [])
 
-    def test_refresh_remakes_the_login_copy_only_when_login_is_on(self):
-        run = Fake()
-        self.assertEqual(face.refresh(run, exists=lambda p: False), [])
-        self.assertEqual(run.calls, [])
-        self.assertEqual(face.refresh(run, exists=lambda p: p == face.LOGIN_FLAG), [])
+    def test_refresh(self):
+        run, setups = Fake(), []
+        self.assertEqual(face.refresh(run, exists=lambda p: False, current=lambda: True, setup=lambda: setups.append(1)), [])
+        self.assertEqual((run.calls, setups), ([], []))
+        face.refresh(run, exists=lambda p: p == face.LOGIN_FLAG, current=lambda: False, setup=lambda: setups.append(1))
+        self.assertEqual(setups, [1])
         self.assertEqual(run.calls, [(face.PAM_TOOL, "disable-login"), (face.PAM_TOOL, "enable-login")])
 
     def test_status(self):
-        self.assertEqual(face.status(Fake(), exists=lambda p: True),
-                         {"installed": True, "bridge": True, "daemon": True, "enabled": True})
+        self.assertEqual(face.status(Fake(), exists=lambda p: True, bridge=lambda: {"led": "on"}),
+                         {"installed": True, "bridge": True, "daemon": True, "enabled": True, "led": "on"})
+
+
+class SettingsTest(unittest.TestCase):
+    def test_kcm_file(self):
+        out = face.set_toml(KCM_CONFIG, face.SETTINGS)
+        parsed = tomllib.loads(out)
+        self.assertEqual(parsed["cameras"]["rgb"], "libcamera:\\_SB_.PCI0.LNK1")
+        self.assertEqual(parsed["security"]["level"], "maximum")
+        self.assertEqual(parsed["security"]["hybrid_policy"], "")       # the level's own policy ("and")
+        self.assertTrue(parsed["liveness"]["ir_model"])
+        self.assertEqual(parsed["auth"]["abort_if_ssh"], True)
+        self.assertEqual(parsed["version"], 1)
+        self.assertEqual(out.count("[cameras]"), 1)
+        self.assertEqual(face.set_toml(out, face.SETTINGS), out)
+
+    def test_packaged_file_comments_and_arrays(self):
+        text = ('[cameras]\n# rgb = ["usb:046d:081b", "primary"]\nrgb = [\n  "usb:1:2",\n  "primary",\n]\n'
+                'dark_luma_threshold = 20\n\n[[cameras.fallback]]\nrgb = "usb:045e:0991"\n')
+        parsed = tomllib.loads(face.set_toml(text, face.SETTINGS))
+        self.assertEqual(parsed["cameras"]["rgb"], "libcamera:\\_SB_.PCI0.LNK1")
+        self.assertEqual(parsed["cameras"]["dark_luma_threshold"], 20)
+        self.assertEqual(parsed["cameras"]["fallback"][0]["rgb"], "usb:045e:0991")
+        self.assertEqual(parsed["storage"]["encrypt_templates"], True)  # a missing section is added
+
+    def test_unreadable_result_raises(self):
+        with self.assertRaises(ValueError):
+            face.set_toml("[cameras\n", face.SETTINGS)
+
+    def test_configure_writes_file_and_stamp(self):
+        with tempfile.TemporaryDirectory() as d:
+            path, stamp = os.path.join(d, "config.toml"), os.path.join(d, "stamp")
+            with open(path, "w") as f:
+                f.write(KCM_CONFIG)
+            self.assertFalse(face.settings_current(stamp))
+            face.configure(path, stamp)
+            self.assertTrue(face.settings_current(stamp))
+            self.assertEqual(oct(os.stat(path).st_mode & 0o777), "0o644")
+            with open(path, "rb") as f:
+                self.assertEqual(tomllib.load(f)["cameras"]["parallel_capture"], "never")
 
 
 if __name__ == "__main__":

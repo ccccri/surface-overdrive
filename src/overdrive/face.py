@@ -1,39 +1,154 @@
-"""Face unlock with the infrared camera: Gaze (github.com/GunduLabs/gaze) fed by the infrared bridge (ir/).
+"""Face unlock: Gaze (github.com/GunduLabs/gaze) with the front camera and the infrared camera (ir/) together.
 
-Off until the owner turns it on. "On" starts the bridge and Gaze's daemon and puts Gaze on Plasma's lock and login screens
-with Gaze's own tool (gaze-kde-pam, which can take it all back); the password and the PIN or pattern keep working, and sudo
-and polkit are never touched.
+Off until the owner turns it on, from the Screen Locking page or `overdrivectl face on`. "On" sets Gaze up for the Surface
+(SETTINGS), starts its daemon and puts it on Plasma's lock and login screens with Gaze's own tool (gaze-kde-pam, which can
+take it all back); the password and the PIN or pattern keep working, and sudo and polkit are never touched.
+
+The infrared bridge (overdrive-irbridge) runs whether face unlock is on or not: it also gives every app an infrared camera.
 """
 import json
 import os
+import re
 import subprocess
 import sys
+import tomllib
 
-SERVICES = ("overdrive-irbridge.service", "gazed.service")
+DAEMON_SERVICE = "gazed.service"
+BRIDGE_SERVICE = "overdrive-irbridge.service"
 PAM_TOOL = "/usr/bin/gaze-kde-pam"
 DAEMON = "/usr/bin/gazed"
 HELPER = "/usr/libexec/overdrive/face"
+CONFIG = "/etc/gaze/config.toml"
 LOGIN_FLAG = "/etc/gaze/login-enabled"  # written by gaze-kde-pam enable-login
+BRIDGE_STATE = "/run/overdrive-irbridge.json"
+# which SETTINGS a configuration has; when the image brings new ones, they are applied once at the next start of gazed
+STAMP = "/etc/gaze/surface-overdrive-settings"
+SETTINGS_VERSION = "2"
 
-ON = (("systemctl", "enable", "--now", SERVICES[0]),
-      ("systemctl", "enable", "--now", SERVICES[1]),
+# The Surface's cameras and the strictest checks Gaze has (the owner's choice, 2026-12-07: the tablet travels).
+# "maximum": the larger models and both cameras must recognise the face ("and"); in the dark the front camera sees
+# nothing, so the face does not unlock there and the PIN, pattern or password is needed.
+SETTINGS = {
+    "cameras": {
+        "rgb": "libcamera:\\_SB_.PCI0.LNK1",          # the front camera, through libcamera (gazed has no PipeWire session)
+        "ir": "/dev/video42",                         # the bridge's node only root can feed
+        "ir_source_marker": "/run/surface_ir_bridge_dev",
+        "ir_source_driver": "ipu3-cio2",
+        "emitter_enabled": False,                     # the bridge drives the LED (Gaze's emitter profile cannot)
+        # one camera after the other: both sit on the same image unit, and a camera being set up while the other runs
+        # gets "Device or resource busy" (image/rootfs/.../91-surface-overdrive-camera-suspend.conf)
+        "parallel_capture": "never",
+    },
+    "security": {"level": "maximum"},
+    "auth": {"require_attention": True},              # eyes open and on the tablet
+    "liveness": {"enabled": True, "ir_model": True},  # photo and screen checks, the infrared one included
+    "storage": {"encrypt_templates": True},           # faces sealed with the TPM
+}
+
+ON = (("systemctl", "enable", DAEMON_SERVICE),
+      ("systemctl", "restart", DAEMON_SERVICE),       # restart: it reads the settings at start
       (PAM_TOOL, "enable", "--force"),
       (PAM_TOOL, "enable-login"))
 OFF = ((PAM_TOOL, "disable-login"),
        (PAM_TOOL, "disable"),
-       ("systemctl", "disable", "--now", SERVICES[1]),
-       ("systemctl", "disable", "--now", SERVICES[0]))
+       ("systemctl", "disable", "--now", DAEMON_SERVICE))
 
 
 def _run(args):
     return subprocess.run(args, capture_output=True, text=True)
 
 
-def status(run=_run, exists=os.path.exists):
-    """{"installed", "bridge", "daemon", "enabled"}: readable without privileges."""
-    bridge, daemon = (run(("systemctl", "is-active", s)).stdout.strip() == "active" for s in SERVICES)
-    enabled = all(run(("systemctl", "is-enabled", s)).stdout.strip() == "enabled" for s in SERVICES)
-    return {"installed": exists(DAEMON), "bridge": bridge, "daemon": daemon, "enabled": enabled}
+# ---- Gaze's configuration: our keys set in place, the rest of the file (and what the owner set in Gaze's page) kept
+
+def _toml_value(value):
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, (int, float)):
+        return repr(value)
+    return json.dumps(value)  # a TOML basic string: JSON's escapes are TOML's
+
+
+def _key_line(key):
+    return re.compile(r"^\s*%s\s*=" % re.escape(key))
+
+
+def set_toml(text, settings):
+    """`text` with every key of `settings` ({section: {key: value}}) set; raises ValueError when the result does not read back."""
+    lines = text.splitlines(keepends=True)
+    if lines and not lines[-1].endswith("\n"):
+        lines[-1] += "\n"
+    for section, values in settings.items():
+        header = "[%s]" % section
+        starts = [i for i, line in enumerate(lines) if line.strip() == header]
+        if not starts:
+            lines += ["\n", header + "\n"]
+            starts = [len(lines) - 1]
+        for key, value in values.items():
+            start = starts[0]
+            end = next((i for i in range(start + 1, len(lines)) if re.match(r"^\s*\[", lines[i])), len(lines))
+            new = "%s = %s\n" % (key, _toml_value(value))
+            found = next((i for i in range(start + 1, end) if _key_line(key).match(lines[i])), None)
+            if found is None:
+                last = end
+                while last > start + 1 and not lines[last - 1].strip():
+                    last -= 1                         # before the blank lines that end the section
+                lines.insert(last, new)
+                continue
+            stop = found + 1
+            if lines[found].split("=", 1)[1].strip().startswith("[") and "]" not in lines[found].split("=", 1)[1]:
+                while stop < end and "]" not in lines[stop - 1]:
+                    stop += 1                         # an array over several lines
+            lines[found:stop] = [new]
+    out = "".join(lines)
+    try:
+        parsed = tomllib.loads(out)
+    except tomllib.TOMLDecodeError as e:
+        raise ValueError("the configuration does not read back: %s" % e) from e
+    for section, values in settings.items():
+        for key, value in values.items():
+            if parsed.get(section, {}).get(key) != value:
+                raise ValueError("%s.%s does not read back" % (section, key))
+    return out
+
+
+def configure(path=CONFIG, stamp=STAMP):
+    """Write SETTINGS into Gaze's configuration (root)."""
+    with open(path) as f:
+        text = set_toml(f.read(), SETTINGS)
+    with open(path + ".new", "w") as f:
+        f.write(text)
+    os.chmod(path + ".new", 0o644)
+    os.replace(path + ".new", path)
+    if stamp:
+        with open(stamp, "w") as f:
+            f.write(SETTINGS_VERSION + "\n")
+
+
+def settings_current(stamp=STAMP):
+    try:
+        with open(stamp) as f:
+            return f.read().strip() == SETTINGS_VERSION
+    except OSError:
+        return False
+
+
+# ---- on, off, state
+
+def bridge_state(path=BRIDGE_STATE):
+    """What the bridge measured at its last start of the camera: {"led": "on"|"dark"|"failed", "dark", "lit", ...} or {}."""
+    try:
+        with open(path) as f:
+            return json.load(f)
+    except (OSError, ValueError):
+        return {}
+
+
+def status(run=_run, exists=os.path.exists, bridge=bridge_state):
+    """{"installed", "bridge", "daemon", "enabled", "led"}: readable without privileges."""
+    active = lambda s: run(("systemctl", "is-active", s)).stdout.strip() == "active"
+    return {"installed": exists(DAEMON), "bridge": active(BRIDGE_SERVICE), "daemon": active(DAEMON_SERVICE),
+            "enabled": run(("systemctl", "is-enabled", DAEMON_SERVICE)).stdout.strip() == "enabled",
+            "led": bridge().get("led", "")}
 
 
 def disable(run=_run):
@@ -41,10 +156,14 @@ def disable(run=_run):
     return [" ".join(step) for step in OFF if run(step).returncode != 0]
 
 
-def enable(run=_run, exists=os.path.exists):
+def enable(run=_run, exists=os.path.exists, setup=configure):
     """Turn face unlock on, or leave it off: raises RuntimeError after taking back what was done."""
     if not exists(DAEMON):
         raise RuntimeError("Gaze is not in this image")
+    try:
+        setup()
+    except (OSError, ValueError) as e:
+        raise RuntimeError("cannot set up Gaze: %s" % e) from e
     for step in ON:
         done = run(step)
         if done.returncode != 0:
@@ -52,12 +171,19 @@ def enable(run=_run, exists=os.path.exists):
             raise RuntimeError("%s failed: %s" % (" ".join(step), (done.stderr or done.stdout).strip()))
 
 
-def refresh(run=_run, exists=os.path.exists):
-    """Plasma's login stack ships in /usr and Gaze edits a copy of it in /etc, which would hide every later change an update
-    brings: at each start of gazed the copy is dropped and made again from the current file. Returns the steps that failed."""
-    if not exists(LOGIN_FLAG):
-        return []
-    return [" ".join(step) for step in (OFF[0], ON[3]) if run(step).returncode != 0]
+def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=configure):
+    """At each start of gazed (ExecStartPre, as root). Settings of a newer image are applied once. And Plasma's login stack
+    ships in /usr while Gaze edits a copy of it in /etc, which would hide every later change an update brings: the copy is
+    made anew from the current file. Returns the steps that failed."""
+    failed = []
+    if not current():
+        try:
+            setup()
+        except (OSError, ValueError) as e:
+            failed.append("settings: %s" % e)
+    if exists(LOGIN_FLAG):
+        failed += [" ".join(step) for step in (OFF[0], ON[3]) if run(step).returncode != 0]
+    return failed
 
 
 def command(argv, run=subprocess.run):
@@ -80,7 +206,8 @@ def helper_main(argv=None):
         except RuntimeError as e:
             print("error: %s" % e, file=sys.stderr)
             return 1
-        print("Face unlock is on. Enroll your face: System Settings > Gaze Settings, or: gaze add-face me")
+        print("Face unlock is on. Enroll your face in System Settings > Gaze Settings (or: gaze add-face me); "
+              "faces enrolled before a change of cameras or security level must be enrolled again.")
         return 0
     if argv in (["off"], ["refresh"]):
         failed = disable() if argv == ["off"] else refresh()

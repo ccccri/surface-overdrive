@@ -4,6 +4,18 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-07
 
+- **Face unlock, second round** (after the owner's first try on the Surface: enrolling worked with the infrared camera alone, the LED did not visibly light).
+  - A switch in System Settings > Screen Locking turns it on and off, with a button to Gaze's page for faces and security; the command stays.
+  - Both cameras together: Gaze now checks the front camera and the infrared one, and at the strictest level both must recognize you (larger models, liveness
+    checks including the infrared one, eyes open on the tablet, faces sealed with the TPM). In the dark the face does not unlock: use the PIN, pattern or password.
+    Faces enrolled before must be enrolled again.
+  - The infrared bridge measures, every time it starts, the picture without and with the LED and writes the result to the journal and the Screen Locking
+    page: the next try says whether the LED lights.
+  - **The infrared camera for every app**: a second camera, "Surface IR Camera", in the camera app (Front, Rear, Infrared), in browsers and in any app that uses
+    PipeWire cameras. Its LED flashes while it runs. Face unlock keeps a camera of its own that apps cannot write to.
+  - The Surface Overdrive Tour has face unlock in its list and a shortcut to set it up.
+  - `gaze doctor` no longer says the processor cannot run Gaze.
+  Tested by unit tests and by building; **not yet tried on the Surface**.
 - **Face unlock with the infrared camera, off until you turn it on** (`overdrivectl face on`). [Gaze](https://github.com/GunduLabs/gaze) is in the image for
   the lock and login screens, fed by our bridge from the infrared sensor, which also drives the square infrared LED. Password, PIN and pattern keep working;
   `sudo` is not touched. The image follows Gaze's newest version and the build stops if our patch no longer fits.

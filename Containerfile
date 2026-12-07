@@ -196,7 +196,8 @@ RUN set -eux; \
         --omit-drivers "nouveau amdgpu radeon" -f "/usr/lib/modules/$KVER/initramfs.img"; \
     chmod 0600 "/usr/lib/modules/$KVER/initramfs.img"; \
     echo "initramfs: $(stat -c %s "/usr/lib/modules/$KVER/initramfs.img") bytes"
-# Replace the stock libcamera packages (only the ones the base image has) with the rebuilt ones.
+# Replace the stock libcamera packages (only the ones the base image has) with the rebuilt ones, plus its GStreamer source:
+# face unlock's daemon reaches the front camera with it (it runs as root, outside any PipeWire session).
 COPY --from=libcamera /out/rpms /tmp/libcamera-rpms
 COPY --from=libcamera /libcamera-packages /tmp/libcamera-packages
 RUN set -eux; \
@@ -204,8 +205,10 @@ RUN set -eux; \
     for name in $(cat /tmp/libcamera-packages); do \
         f=$(ls /tmp/libcamera-rpms/"$name"-[0-9]*.rpm | head -1); files="$files $f"; \
     done; \
+    grep -qx libcamera-gstreamer /tmp/libcamera-packages || files="$files $(ls /tmp/libcamera-rpms/libcamera-gstreamer-[0-9]*.rpm)"; \
     dnf5 -y install --allowerasing $files; \
-    rpm -q libcamera libcamera-ipa | grep -q overdrive; \
+    rpm -q libcamera libcamera-ipa libcamera-gstreamer | grep -c overdrive | grep -qx 3; \
+    gst-inspect-1.0 libcamerasrc >/dev/null; \
     rm -rf /tmp/libcamera-rpms /tmp/libcamera-packages; dnf5 clean all
 COPY --from=spalibcamera /out/usr/lib64/spa-0.2/libcamera/libspa-libcamera.so /usr/lib64/spa-0.2/libcamera/libspa-libcamera.so
 # the task manager with Force Quit, when ci/build_taskmanager.sh could make it (an empty /out/usr otherwise)
@@ -310,24 +313,28 @@ RUN dnf5 -y remove pipewire-config-raop && dnf5 clean all && ! test -e /usr/shar
 RUN dnf5 -y install --setopt=install_weak_deps=False waydroid && dnf5 clean all \
     && test -f /usr/share/dbus-1/system.d/id.waydro.Container.conf && rpm -q waydroid-selinux
 RUN ldd /usr/lib64/ladspa/overdrive_denoise.so | grep -q "librnnoise.*=> /"
-# Face unlock, off until the owner runs `overdrivectl face on`: Gaze with our daemon and Fedora's ONNX Runtime. The package
-# wires Plasma's lock screen when installed: taken back here. The checks stop the build when a new Gaze no longer fits.
+# Face unlock, off until the owner turns it on (Screen Locking page, or `overdrivectl face on`): Gaze with our daemon and command
+# line and Fedora's ONNX Runtime, set up for the Surface's two cameras (src/overdrive/face.py). The package wires Plasma's lock
+# screen when installed: taken back here. The checks stop the build when a new Gaze no longer fits (D-029).
 COPY --from=gaze /out/ /tmp/gaze/
-COPY ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /tmp/gaze/
+COPY ci/gundulabs.repo ci/gundulabs-repo.asc src/overdrive/face.py /tmp/gaze/
 RUN set -eux; \
     cp /tmp/gaze/gundulabs-repo.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; cp /tmp/gaze/gundulabs.repo /etc/yum.repos.d/; \
     v=$(cat /tmp/gaze/version); \
     dnf5 -y install --setopt=install_weak_deps=False "gaze-$v" "gaze-kde-$v" onnxruntime; \
     rm /etc/yum.repos.d/gundulabs.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; \
-    install -m 0755 /tmp/gaze/gazed /usr/bin/gazed; \
+    install -m 0755 /tmp/gaze/gazed /usr/bin/gazed; install -m 0755 /tmp/gaze/gaze /usr/bin/gaze; \
     /usr/bin/gaze-kde-pam disable; \
     if grep -rl pam_gaze /etc/pam.d /usr/lib/pam.d; then echo "error: Gaze is still on a PAM stack"; exit 1; fi; \
-    python3 /tmp/gaze/patch_gaze.py config /etc/gaze/config.toml; \
+    # no stamp: a tablet whose configuration was changed in Gaze's page keeps it, and gets these settings at gazed's next start
+    python3 -c 'import sys; sys.path.insert(0, "/tmp/gaze"); import face; face.configure(stamp=None)'; \
     if systemctl is-enabled gazed.service; then echo "error: gazed is enabled by default"; exit 1; fi; \
     test -f /usr/lib64/libonnxruntime.so.1; test -f /usr/lib64/security/pam_gaze.so; \
-    for word in ir_source_marker ir_source_driver GAZE_CPU_ORT_PATH; do grep -qa "$word" /usr/bin/gazed; done; \
+    for word in ir_source_marker ir_source_driver parallel_capture ir_model libcamera: GAZE_CPU_ORT_PATH 50-surface-overdrive.conf; do \
+        grep -qa "$word" /usr/bin/gazed; done; \
+    grep -qa 50-surface-overdrive.conf /usr/bin/gaze; \
     grep -q enable-login /usr/bin/gaze-kde-pam; \
-    if ldd /usr/bin/gazed | grep "not found"; then exit 1; fi; \
+    if ldd /usr/bin/gazed /usr/bin/gaze | grep "not found"; then exit 1; fi; \
     rm -rf /tmp/gaze; dnf5 clean all
 COPY --from=irbridge /out/ /
 COPY --from=hidbpf /out/ /

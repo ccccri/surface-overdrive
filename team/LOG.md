@@ -20,6 +20,19 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — Face unlock, second round: switch, both cameras, LED check, IR camera for apps (T-23)
+**Request:** the owner enrolled (IR only shown, LED not seen) and asked: a graphical switch (always a GUI next to the command), face unlock in the
+Surface Overdrive Tour, a combined RGB + IR scan, very high security (the tablet travels), the LED fixed, the IR camera usable by any app.
+Mid-turn also: Bazaar instead of Discover, evaluation only (T-28, answered in chat).
+**Done:** `face.py` writes Gaze's settings in place (front camera by libcamera, IR, serial capture, level maximum, IR liveness model, attention, TPM) and
+re-applies them once per `SETTINGS_VERSION`; the bridge is always on, feeds a second node `/dev/video43` for apps, logs and stores the LED check; Screen Locking
+page switch + "Faces and Security…"; tour rows; camera app third camera (GRAY8 converted to NV12); WirePlumber name for the IR node; `libcamera-gstreamer` in
+the image; Gaze CLI rebuilt with the CPU patch (doctor); docs.
+**Verified:** unit tests (304); bridge compiled with -Werror; gazed + gaze CLI with the new patch built in a container on the PC. Read on the tablet: journal of the
+first try (enrollment IR only, templates stale after the level change, bridge silent). Not tried: anything of the second round on the tablet.
+**Not done / open:** LED: the cause is unknown; the next try gives the numbers. A health check for face unlock. Speed of "maximum" on the Pentium.
+**Next:** after CI, the owner updates and tries (T-27); the agent reads `journalctl -b -u overdrive-irbridge -u gazed`.
+
 ## 2026-12-07 — claude — CI built the image with face unlock
 **Request:** where is the build?
 **Done:** read the log of run 47853821987: success; Gaze 0.6.1 patched and installed, its lock-screen wiring taken back, bridge compiled; no `warning:` fallbacks seen.

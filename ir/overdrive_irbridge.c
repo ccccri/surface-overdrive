@@ -1,15 +1,22 @@
 /* Surface Go infrared camera for face authentication (Gaze).
  *
  * Gaze opens ordinary V4L2 nodes; the Go's infrared sensor (ov7251) delivers an IPU3 packed format through a media
- * controller graph, and its LED needs two chips programmed. This root service owns all of that: it feeds a v4l2loopback
- * node ("Surface IR Camera", /dev/video42) and runs the sensor and the LED only while somebody streams from that node.
+ * controller graph, and its LED needs two chips programmed. This root service owns all of that: it feeds two v4l2loopback
+ * nodes and runs the sensor and the LED only while somebody streams from one of them:
+ *   /dev/video42 "Surface IR Face Unlock": Gaze's, root and the video group only;
+ *   /dev/video43 "Surface IR Camera": everybody's, for any app (the cameras' PipeWire instance lists it).
+ * The LED flashes whenever the sensor runs: it is also the sign that the infrared camera is on.
  *
  * LED (measured on the tablet, 2026-12-07, team/KNOWLEDGE.md "Face unlock"): channel 2 of the flash driver of the
  * TPS68470 camera PMIC, in flash mode, triggered by the sensor's strobe output. The PMIC cuts every pulse at 37 ms by
  * itself, so the LED cannot stay lit if this program dies.
  *
- * Gaze accepts the virtual node because of the marker below (root-owned, naming the physical source) and because nobody
- * but root and the video group can write to it: this program removes the seat user's ACL from the node.
+ * Gaze accepts its node because of the marker below (root-owned, naming the physical source) and because nobody but root
+ * and the video group can write to it: this program removes the seat user's ACL from that node. Anybody can write into the
+ * apps' node, which is why Gaze never reads it.
+ *
+ * At every start of the sensor one frame is taken before the LED is programmed and one after, and both levels go to the
+ * journal and to STATE (read by `overdrivectl face`): "dark" means the LED was programmed but lit nothing.
  */
 #define _GNU_SOURCE
 #include <errno.h>
@@ -40,8 +47,11 @@
 #include "irframe.h"
 
 #define SINK_NODE "/dev/video42"
-#define SINK_NAME "Surface IR Camera"
+#define SINK_NAME "Surface IR Face Unlock"
+#define APP_NODE "/dev/video43"
+#define APP_NAME "Surface IR Camera"
 #define MARKER "/run/surface_ir_bridge_dev"
+#define STATE "/run/overdrive-irbridge.json"
 #define SENSOR_I2C "/sys/bus/i2c/devices/i2c-INT347E:00"
 #define PMIC_I2C "/sys/bus/i2c/devices/i2c-INT3472:05"
 #define SENSOR_ADDR 0x60
@@ -51,8 +61,11 @@
 #define PULSE_LINES 0x0118
 #define BUFFERS 4
 #define SINK_BUFFERS 2       /* must match max_buffers of the module (overdrive-irbridge.service) */
-#define MAX_STREAM_SECONDS 120
+#define MAX_STREAM_SECONDS 120 /* for Gaze's node alone: a reader that never stops; apps may stream as long as they like */
 #define STALL_MS 3000
+#define DARK_FRAME 3           /* measured without the LED, which is then programmed */
+#define LIT_FRAME 6            /* measured with it (the strobe starts at the next frame) */
+#define LED_MIN_GAIN 8         /* levels the LED must add to count as lit */
 
 /* from v4l2loopback.c: sent when a reader starts or stops streaming */
 #define EVENT_CLIENT_USAGE (V4L2_EVENT_PRIVATE_START + 0x08E00000 + 1)
@@ -149,7 +162,7 @@ static void led_off(void)
     close(fd);
 }
 
-static void led_on(void)
+static int led_on(void)
 {
     int pmic = pmic_open(), sensor = i2c_open(SENSOR_I2C, SENSOR_ADDR);
     int failed = pmic < 0 || sensor < 0;
@@ -168,6 +181,7 @@ static void led_on(void)
         close(pmic);
     if (sensor >= 0)
         close(sensor);
+    return failed ? -1 : 0;
 }
 
 /* ---- the media graph: ov7251 -> ipu3-csi2 N -> ipu3-cio2 N ---- */
@@ -295,7 +309,7 @@ static void set_exposure(int fd, int exposure, int gain)
 
 struct camera {
     struct graph graph;
-    int video, sensor, exposure, gain;
+    int video, sensor, exposure, gain, dark, led_failed;
     unsigned frames;
     void *map[BUFFERS];
     size_t length[BUFFERS];
@@ -319,6 +333,9 @@ static void camera_stop(struct camera *c)
         close(c->sensor);
         c->sensor = -1;
     }
+    if (c->frames)
+        fprintf(stderr, "irbridge: camera off after %u frames\n", c->frames);
+    c->frames = 0;
     if (c->graph.media >= 0) {
         graph_link(&c->graph, 0); /* the graph as the other camera software expects it */
         close(c->graph.media);
@@ -379,15 +396,29 @@ static int camera_start(struct camera *c)
         sys_say("cannot start the camera");
         goto fail;
     }
-    led_on(); /* after STREAMON: the sensor driver loads its register table there */
+    /* the LED comes after a frame without it (camera_frame), and after STREAMON: the sensor driver loads its register
+     * table there */
     return 0;
 fail:
     camera_stop(c);
     return -1;
 }
 
-/* one frame from the camera to the loopback node */
-static int camera_frame(struct camera *c, int sink)
+static void led_report(const struct camera *c, int lit)
+{
+    const char *led = c->led_failed ? "failed" : lit - c->dark >= LED_MIN_GAIN ? "on" : "dark";
+    fprintf(stderr, "irbridge: camera on; frame level %d without the LED, %d with it: LED %s\n", c->dark, lit, led);
+    FILE *f = fopen(STATE ".new", "we");
+    if (!f)
+        return;
+    fprintf(f, "{\"led\": \"%s\", \"dark\": %d, \"lit\": %d, \"time\": %ld}\n", led, c->dark, lit, (long)time(NULL));
+    if (fchmod(fileno(f), 0644) || fclose(f))
+        return;
+    rename(STATE ".new", STATE);
+}
+
+/* one frame from the camera to the loopback nodes (app < 0: none) */
+static int camera_frame(struct camera *c, int sink, int app)
 {
     static uint8_t img[IR_WIDTH * IR_HEIGHT];
     struct v4l2_plane plane = { 0 };
@@ -400,11 +431,20 @@ static int camera_frame(struct camera *c, int sink)
         ir_unpack(c->map[b.index], img);
     if (xioctl(c->video, VIDIOC_QBUF, &b))
         return -1;
-    if (!usable || ++c->frames <= 2) /* the first frames are not lit yet */
+    if (!usable || ++c->frames < DARK_FRAME) /* the first frames are not exposed yet */
         return 0;
+    if (c->frames == DARK_FRAME) {
+        c->dark = ir_meter(img);
+        c->led_failed = led_on() != 0;
+    } else if (c->frames == LIT_FRAME) {
+        led_report(c, ir_meter(img));
+    }
     if (write(sink, img, sizeof img) != (ssize_t)sizeof img)
-        sys_say("cannot write to the loopback node");
-    if (c->frames % 3 == 0 && ir_auto(ir_meter(img), &c->exposure, &c->gain))
+        sys_say("cannot write to the face unlock node");
+    if (app >= 0 && write(app, img, sizeof img) != (ssize_t)sizeof img)
+        sys_say("cannot write to the apps' node");
+    /* the exposure stays as it was until both levels are measured */
+    if (c->frames > LIT_FRAME && c->frames % 3 == 0 && ir_auto(ir_meter(img), &c->exposure, &c->gain))
         set_exposure(c->sensor, c->exposure, c->gain);
     return 0;
 }
@@ -434,16 +474,16 @@ static void sink_protect(void)
     }
 }
 
-static int sink_open(void)
+static int sink_open(const char *node, const char *name)
 {
-    int fd = open(SINK_NODE, O_RDWR | O_CLOEXEC);
+    int fd = open(node, O_RDWR | O_CLOEXEC);
     if (fd < 0) {
-        sys_say("cannot open " SINK_NODE);
+        fprintf(stderr, "irbridge: cannot open %s: %s\n", node, strerror(errno));
         return -1;
     }
     struct v4l2_capability cap = { 0 };
-    if (xioctl(fd, VIDIOC_QUERYCAP, &cap) || strcmp((const char *)cap.card, SINK_NAME)) {
-        say(SINK_NODE " is not the loopback node of this service");
+    if (xioctl(fd, VIDIOC_QUERYCAP, &cap) || strcmp((const char *)cap.card, name)) {
+        fprintf(stderr, "irbridge: %s is not the node \"%s\" of this service\n", node, name);
         close(fd);
         return -1;
     }
@@ -493,9 +533,10 @@ int main(void)
     umask(022);
 
     led_off();
-    int sink = sink_open();
+    int sink = sink_open(SINK_NODE, SINK_NAME);
     if (sink < 0)
         return 1;
+    int app = sink_open(APP_NODE, APP_NAME); /* without it face unlock still works */
     int watch = inotify_init1(IN_CLOEXEC | IN_NONBLOCK);
     if (watch < 0 || inotify_add_watch(watch, SINK_NODE, IN_ATTRIB) < 0) {
         sys_say("cannot watch the loopback node");
@@ -508,12 +549,12 @@ int main(void)
     }
 
     struct camera cam = { .video = -1, .sensor = -1, .graph = { .media = -1 } };
-    int wanted = 0, gave_up = 0, status = 0;
+    int readers[2] = { 0, 0 }, wanted = 0, gave_up = 0, status = 0; /* readers of Gaze's node and of the apps' */
     double started = 0, last_frame = 0;
     while (!quit) {
-        struct pollfd fds[3] = { { .fd = sink, .events = POLLPRI }, { .fd = watch, .events = POLLIN },
-                                 { .fd = cam.video, .events = POLLIN } };
-        if (poll(fds, 3, cam.video >= 0 ? 500 : -1) < 0) {
+        struct pollfd fds[4] = { { .fd = sink, .events = POLLPRI }, { .fd = watch, .events = POLLIN },
+                                 { .fd = cam.video, .events = POLLIN }, { .fd = app, .events = POLLPRI } };
+        if (poll(fds, 4, cam.video >= 0 ? 500 : -1) < 0) {
             if (errno == EINTR)
                 continue;
             sys_say("poll");
@@ -526,35 +567,45 @@ int main(void)
             }
             sink_protect();
         }
-        if (fds[0].revents & POLLPRI) {
+        for (int n = 0; n < 2; n++) {
+            int fd = n ? app : sink;
+            if (fd < 0 || !(fds[n ? 3 : 0].revents & POLLPRI))
+                continue;
             struct v4l2_event ev = { 0 };
-            while (!xioctl(sink, VIDIOC_DQEVENT, &ev)) {
+            while (!xioctl(fd, VIDIOC_DQEVENT, &ev)) {
                 if (ev.type == EVENT_CLIENT_USAGE) {
                     __u32 count;
                     memcpy(&count, ev.u.data, sizeof count);
-                    wanted = count > 0;
+                    readers[n] = count > 0;
                 }
                 if (!ev.pending)
                     break;
             }
-            if (!wanted)
-                gave_up = 0;
+        }
+        if (wanted != (readers[0] || readers[1])) {
+            wanted = readers[0] || readers[1];
+            gave_up = 0; /* a new reader, or none: try again next time */
         }
         if (cam.video >= 0 && (fds[2].revents & POLLIN)) {
             unsigned before = cam.frames;
-            if (camera_frame(&cam, sink)) {
+            if (camera_frame(&cam, sink, readers[1] ? app : -1)) {
                 sys_say("capture failed");
                 camera_stop(&cam);
                 sink_blank(sink);
+                if (app >= 0)
+                    sink_blank(app);
                 gave_up = 1;
             } else if (cam.frames != before) {
                 last_frame = now();
             }
         }
-        if (cam.video >= 0 && (now() - last_frame > STALL_MS / 1000.0 || now() - started > MAX_STREAM_SECONDS)) {
+        if (cam.video >= 0 && (now() - last_frame > STALL_MS / 1000.0
+                               || (!readers[1] && now() - started > MAX_STREAM_SECONDS))) {
             say("no frames, or a reader that never stops: camera and LED off");
             camera_stop(&cam);
             sink_blank(sink);
+            if (app >= 0)
+                sink_blank(app);
             gave_up = 1;
         }
         if (wanted && !gave_up && cam.video < 0) {
@@ -565,10 +616,14 @@ int main(void)
         } else if (!wanted && cam.video >= 0) {
             camera_stop(&cam);
             sink_blank(sink);
+            if (app >= 0)
+                sink_blank(app);
         }
     }
     camera_stop(&cam);
     sink_blank(sink);
+    if (app >= 0)
+        sink_blank(app);
     unlink(MARKER);
     return status;
 }

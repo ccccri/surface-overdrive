@@ -30,6 +30,11 @@ class CamerasFromDump(unittest.TestCase):
         dump = [node("libcamera_input.__SB_.PCI0.LNK1", offered)]
         self.assertEqual(cameraapp.cameras_from_dump(dump, {"front": 2560})["front"]["size"], (2560, 1920))
 
+    def test_infrared_camera_in_grey(self):
+        dump = [node("overdrive_ir_camera", [(640, 480)], fmt="GRAY8"), node("overdrive_ir_camera", [(640, 480)])]
+        cams = cameraapp.cameras_from_dump(dump, {})
+        self.assertEqual(cams["ir"], {"label": "Infrared", "node": "overdrive_ir_camera", "size": (640, 480), "format": "GRAY8"})
+
     def test_no_formats_no_camera(self):
         self.assertEqual(cameraapp.cameras_from_dump([node("libcamera_input.__SB_.PCI0.LNK1", [])], {}), {})
         self.assertEqual(cameraapp.cameras_from_dump(None, {}), {})
@@ -72,6 +77,13 @@ class Pipelines(unittest.TestCase):
         self.assertIn("qml6glsink name=preview", d)
         self.assertNotIn("tee", d)
         self.assertIn("glupload", d)
+
+
+    def test_grey_is_converted_for_the_gpu_and_the_encoder(self):
+        for d in (cameraapp.preview_description("n", 640, 480, fmt="GRAY8"),
+                  cameraapp.record_description("n", 640, 480, "/tmp/x.mp4", fmt="GRAY8")):
+            self.assertIn("format=GRAY8,width=640,height=480 ! videoconvert ! video/x-raw,format=NV12 !", d)
+        self.assertNotIn("videoconvert", cameraapp.preview_description("n", 2560, 1920))
 
 
 class OutputPath(unittest.TestCase):

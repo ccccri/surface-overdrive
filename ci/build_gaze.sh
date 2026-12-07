@@ -1,6 +1,6 @@
 #!/bin/bash
-# The newest Gaze of its repository: rebuild its daemon from the same version's source with our patch (ci/patch_gaze.py).
-# Writes <out>/gazed and <out>/version. Anything that does not fit stops the image build (D-029).
+# The newest Gaze of its repository: rebuild its daemon and its command line from the same version's source with our patch
+# (ci/patch_gaze.py). Writes <out>/gazed, <out>/gaze and <out>/version. Anything that does not fit stops the image build (D-029).
 set -euo pipefail
 out=$1
 here=$(dirname "$(readlink -f "$0")")
@@ -17,6 +17,7 @@ mkdir -p /build/gaze "$out"
 curl -fsSL "https://github.com/GunduLabs/gaze/archive/refs/tags/v$version.tar.gz" | tar xz -C /build/gaze --strip-components=1
 python3 "$here/patch_gaze.py" source /build/gaze
 cd /build/gaze
-cargo build --locked -p gazed --release -j"${OVERDRIVE_JOBS:-$(nproc)}"
+cargo build --locked -p gazed -p gaze-cli --release -j"${OVERDRIVE_JOBS:-$(nproc)}"
 install -m 0755 target/release/gazed "$out/gazed"
+install -m 0755 target/release/gaze "$out/gaze"
 echo "$version" > "$out/version"

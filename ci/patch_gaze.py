@@ -1,25 +1,20 @@
 #!/usr/bin/env python3
-"""Fit Gaze to the Surface Go. Unlike the Plasma patchers this one stops the build when its anchors are gone (D-029).
+"""Fit Gaze to the Surface Go. Unlike the Plasma patchers this one stops the build when its anchor is gone (D-029).
 
-  patch_gaze.py source <tree>        gazed refuses processors without AVX2 because the ONNX Runtime it ships needs it. The
-                                     Pentium 4415Y has none: let it run when another runtime is named (GAZE_CPU_ORT_PATH,
-                                     Fedora's picks its code by processor).
-  patch_gaze.py config <config.toml> infrared camera only, fed by the bridge (ir/); eyes open and on the camera to unlock.
+  patch_gaze.py source <tree>   Gaze refuses processors without AVX2 because the ONNX Runtime it ships needs it. The Pentium
+                                4415Y has none: let it run when another runtime is named (GAZE_CPU_ORT_PATH, Fedora's picks its
+                                code by processor). The command line and `gaze doctor` have no such variable: for them the
+                                drop-in of gazed's unit that sets it counts too.
+
+The settings (cameras, security) are not patched here: src/overdrive/face.py writes them, at build time and on the tablet.
 """
 import sys
 from pathlib import Path
 
 AVX = 'std::arch::is_x86_feature_detected!("avx2")'
-AVX_PATCHED = AVX + ' || std::env::var_os("GAZE_CPU_ORT_PATH").is_some()'
-CAMERAS = '''# Surface Overdrive: the infrared camera alone, through overdrive-irbridge (it drives the LED itself)
-rgb = ""
-ir = "/dev/video42"
-ir_source_marker = "/run/surface_ir_bridge_dev"
-ir_source_driver = "ipu3-cio2"
-emitter_enabled = false
-'''
-CONFIG = (('rgb = "primary"\n', CAMERAS),
-          ("require_attention = false\n", "require_attention = true\n"))
+DROPIN = "/usr/lib/systemd/system/gazed.service.d/50-surface-overdrive.conf"
+AVX_PATCHED = (AVX + ' || std::env::var_os("GAZE_CPU_ORT_PATH").is_some()'
+               ' || std::path::Path::new("%s").exists()' % DROPIN)
 
 
 def patch_source(text):
@@ -30,27 +25,13 @@ def patch_source(text):
     return text.replace(AVX, AVX_PATCHED)
 
 
-def patch_config(text):
-    if CAMERAS in text:
-        return text
-    lines = text.splitlines(keepends=True)
-    for old, new in CONFIG:
-        if lines.count(old) != 1:
-            raise ValueError("config.toml has no single line %r" % old.strip())
-        lines[lines.index(old)] = new
-    return "".join(lines)
-
-
 def main(argv):
-    if len(argv) != 2 or argv[0] not in ("source", "config"):
+    if len(argv) != 2 or argv[0] != "source":
         print(__doc__, file=sys.stderr)
         return 2
-    path = Path(argv[1])
-    if argv[0] == "source":
-        path = path / "crates/gaze-core/src/cpu.rs"
-    patch = patch_source if argv[0] == "source" else patch_config
+    path = Path(argv[1]) / "crates/gaze-core/src/cpu.rs"
     try:
-        path.write_text(patch(path.read_text()))
+        path.write_text(patch_source(path.read_text()))
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1

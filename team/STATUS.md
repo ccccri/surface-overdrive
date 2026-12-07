@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock with the infrared camera (T-23) is first.** It is in the image built on 2026-12-07 (CI run 47853821987, green, Gaze 0.6.1), never tried as a whole. Owner: T-27 (update, restart, `overdrivectl face on`, enroll, try; `team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed` on the tablet.
+**Face unlock (T-23) is first.** Second round pushed 2026-12-07 (switch in Screen Locking, front + infrared cameras at the strictest level, LED check in the bridge, IR camera for apps). Owner: T-27 again after the update (update, restart, the switch in Screen Locking, enroll again, try; `team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed` on the tablet.
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
@@ -35,7 +35,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 ### Waiting for the user
 - [x] T-24 user — ssh key for the tablet restored (2026-12-07).
 - [x] T-26 user — Yes (2026-12-07): newest Gaze from its maker's repository, build stops on a mismatch (D-029).
-- [ ] T-27 user — Update, restart, turn face unlock on, enroll and try it (`team/USER_STEPS.md`).
+- [~] T-27 user — Update, restart, turn face unlock on, enroll and try it (`team/USER_STEPS.md`). First try 2026-12-07: enrolled with IR only, LED not seen; again after the second round.
+- [ ] T-28 user — Bazaar instead of Discover: the agent's evaluation is in chat (2026-12-07); the owner decides store source, how system updates work without Discover, curated content.
 - [x] T-25 user — LED probe run (2026-12-07): the sensor's strobe registers light nothing.
 - [~] T-03 user — Update and restart the tablet (done: 45.20261123.0), then try the keyboard, esp. on the lock screen (`team/USER_STEPS.md` 2).
 - [ ] T-04 user — Camera stall test in daylight with sharpness above zero (`team/USER_STEPS.md` 3).
@@ -44,8 +45,9 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 
 ### To do (agents)
 - [~] T-23 claude — Face unlock with Gaze in the image, lock and login screens, password and PIN/pattern kept, off until the owner enables it.
-      Infrared is the owner's goal (2026-12-07). Written and pushed: module, bridge (`ir/`), units, udev, patched Gaze, `overdrivectl face`. Not tried:
-      bridge, ACL removal on `/dev/video42`, SELinux, enrollment, lock and login unlock, dark room. Later: a health check for it. `team/KNOWLEDGE.md` "Face unlock".
+      Infrared is the owner's goal (2026-12-07). Tried on the tablet: bridge feeds Gaze, enrollment (IR). Second round (switch, RGB+IR "maximum", LED check,
+      IR camera for apps) not tried. Open: whether the LED lights from the bridge (read `journalctl -u overdrive-irbridge`), libcamerasrc in gazed's sandbox, speed of
+      the "maximum" models on the Pentium, the IR liveness model on our frames, unlock on lock and login screens. Later: a health check. `team/KNOWLEDGE.md` "Face unlock".
 - [ ] T-07 agent — Look by eye, on the tablet, at the patched parts of Plasma 6.8.3: lock screen, desktop edit hold, Force Quit in the
       task manager, Brightness popup, Discover (the settings pages are done). The CI log says which patches applied (`patched:` / `skipped:` lines).
 - [~] T-08 agent — Beta `beta/auto-brightness`: try it by day on the tablet (`overdrivectl brightness auto dry`, then `on`), look at the curve
@@ -88,7 +90,7 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 
 ## Unverified assumptions (check before relying on them)
 
-- Face unlock: everything past the daemon's start (see T-23); that the Containerfile's Gaze step behaves on the Kinoite base as in the plain Fedora test.
+- Face unlock: unlocking itself, the front camera in gazed (libcamerasrc as root, sandboxed), the LED from the bridge, the IR node in PipeWire and the camera app (T-23).
 
 - Patch 0049 removes the camera stall (T-02/T-04). Only the cost of sharpening was measured.
 - On the lock screen the keyboard has no clipboard, no Settings and no floating mode: by code and a test of the patch, never seen.

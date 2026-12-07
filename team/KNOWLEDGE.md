@@ -235,3 +235,19 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   Manager has no up-front biometric service here). The copy would hide later vendor changes: `face refresh` (ExecStartPre of `gazed`) makes it anew.
   `gaze-kde-pam` honors `GAZE_KDE_*` variables for the paths, so it can be tried on copies without root.
 - `git push` from the PC (2026-12-07): the credential helper is `gh` from Homebrew, which is no longer installed. The owner installs it and logs in.
+
+### First try by the owner, and the second round (2026-12-07)
+
+- The owner turned it on and enrolled (image 45.20261207.0): Gaze opened `/dev/video42` through the marker and saved templates. Then they set the level to
+  "maximum" in Gaze's page: Gaze **ignores templates enrolled under another recognizer** ("re-enroll this face"), so face unlock matched nothing until a new enrollment.
+- The LED was not seen during enrollment, and the bridge logged nothing (it only logged failures): the bridge now logs, at each start of the sensor, the frame
+  level before and after programming the LED, and writes `/run/overdrive-irbridge.json` (`led`: on, dark or failed).
+- Gaze's own settings page rewrites the whole `/etc/gaze/config.toml` (adds `version = 1` and every key). On an ostree tablet a changed `/etc` file keeps the
+  owner's copy at updates, so image defaults never reach it: `face.py` sets our keys in place (`set_toml`) on `face on`, and once more at gazed's start when
+  `SETTINGS_VERSION` differs from `/etc/gaze/surface-overdrive-settings` (the image does not ship that stamp on purpose).
+- Gaze's `rgb = "primary"` means `pipewiresrc`, which a root daemon cannot use; its libcamera fallback takes the first colour camera, possibly the rear one.
+  So the front camera is named: `libcamera:\_SB_.PCI0.LNK1`, which needs `libcamerasrc` (our rebuilt `libcamera-gstreamer`, not in Kinoite).
+- Gaze levels: low = "or", medium/high = "fallback_on_dark", maximum = "and" (both cameras must match) with ResNet50 + SCRFD-10G, threshold 0.6.
+- `gaze test` refuses over ssh ("SSH session detected"); `systemd-run --user --pipe --wait gaze test` from the ssh login runs in the user's manager.
+- The IR camera for apps: `/dev/video43` "Surface IR Camera" (GREY 640x480). WirePlumber's camera instance runs the V4L2 monitor too (`hardware.video-capture`
+  wants `monitor.v4l2` and `monitor.libcamera`); `93-surface-overdrive-ir-camera.conf` names its node `overdrive_ir_camera`.

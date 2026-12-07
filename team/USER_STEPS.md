@@ -40,10 +40,13 @@ Healthy output: a frame count for every second for about ten seconds. If the cou
 Only after an image with face unlock has been built (the agent says so).
 
 1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart.
-2. In a terminal on the tablet: `overdrivectl face on` (asks for the password; the first time Gaze downloads its models, a few minutes).
-3. Enroll your face: System Settings > Gaze Settings, or `gaze add-face me`. The square infrared light next to the camera should come on.
+2. System Settings > Screen Locking > Face unlock: turn it on (asks for the password; the first time Gaze downloads its models, a few minutes).
+   Same as `overdrivectl face on` in a terminal.
+3. "Faces and Security…" on that page: enroll your face (again if it was enrolled before this update: the cameras and the level changed). Both cameras
+   should be shown, and the square infrared light next to the camera should flash.
 4. Try: lock the screen and look at the tablet; log out and try the login screen (there the face is checked only when you submit: press Enter with the password
    field empty; whether the PIN pad allows that is not known); try again in a dark room. Password, PIN and pattern must keep working.
-5. Tell the agent what happened. To take it all back: `overdrivectl face off`.
+5. Tell the agent what happened (the agent reads the journal: no need to copy anything). To take it all back: the same switch, or `overdrivectl face off`.
+6. The camera app now has a third camera, Infrared: try it in a dim room.
 
 Know before using it: Plasma cannot ask for a confirmation, so a recognised face unlocks at once.

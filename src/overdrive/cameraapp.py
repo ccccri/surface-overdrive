@@ -22,7 +22,11 @@ import threading
 import time
 
 APP_ID = "org.surfaceoverdrive.Camera"
-CAMERAS = (("front", "Front", "libcamera_input.__SB_.PCI0.LNK1"), ("rear", "Rear", "libcamera_input.__SB_.PCI0.LNK0"))
+# key, label, PipeWire node, pixel format. The infrared camera is the bridge's node for apps (ir/overdrive_irbridge.c,
+# wireplumber.conf.d/93-surface-overdrive-ir-camera.conf): 640x480 grey, with its own LED; no settings of ours.
+CAMERAS = (("front", "Front", "libcamera_input.__SB_.PCI0.LNK1", "NV12"),
+           ("rear", "Rear", "libcamera_input.__SB_.PCI0.LNK0", "NV12"),
+           ("ir", "Infrared", "overdrive_ir_camera", "GRAY8"))
 PREVIEW_MAX_WIDTH = 1280
 START_TRIES = 15                  # looks for the cameras every 2 s for half a minute
 STALL_SECONDS = 5                 # a preview without frames this long is started again
@@ -69,13 +73,14 @@ def cameras_from_dump(dump, min_widths=None):
             continue
         info = obj.get("info") or {}
         name = (info.get("props") or {}).get("node.name", "")
-        for key, label, node in CAMERAS:
+        for key, label, node, fmt in CAMERAS:
             if name != node:
                 continue
             sizes = [(f["size"]["width"], f["size"]["height"]) for f in (info.get("params") or {}).get("EnumFormat", [])
-                     if isinstance(f, dict) and f.get("format") == "NV12" and isinstance(f.get("size"), dict)]
+                     if isinstance(f, dict) and f.get("format") == fmt and isinstance(f.get("size"), dict)]
             if sizes:
-                found[key] = {"label": label, "node": node, "size": picture_size(sizes, min_widths.get(key, 0))}
+                found[key] = {"label": label, "node": node, "size": picture_size(sizes, min_widths.get(key, 0)),
+                              "format": fmt}
     return found
 
 
@@ -99,20 +104,26 @@ def video_bitrate(width, height, quality="standard"):
     return max(4000, round(width * height / 1e6 * VIDEO_QUALITIES.get(quality, 2.5)) * 1000)
 
 
-def preview_description(node, width, height):
+def _source_caps(fmt, width, height):
+    """The camera's own format, then NV12 for the rest of the pipeline (GL upload, the hardware encoder)."""
+    caps = "video/x-raw,format={},width={},height={} ".format(fmt, width, height)
+    return caps if fmt == "NV12" else caps + "! videoconvert ! video/x-raw,format=NV12 "
+
+
+def preview_description(node, width, height, fmt="NV12"):
     # One branch only: with a tee and an appsink for photos next to qml6glsink, the preview froze after four frames
     # (2026-10-27). A photo is a copy of the frame going to the preview at the time of the tap (Camera._on_frame).
-    return ("pipewiresrc target-object={node} stream-properties=props,media.type=Video,media.category=Capture,media.role=Camera ! video/x-raw,format=NV12,width={w},height={h} "
+    return ("pipewiresrc target-object={node} stream-properties=props,media.type=Video,media.category=Capture,media.role=Camera ! {caps}"
             "! queue leaky=downstream max-size-buffers=1 ! glupload name=upload ! glcolorconvert "
-            "! qml6glsink name=preview sync=false").format(node=node, w=width, h=height)
+            "! qml6glsink name=preview sync=false").format(node=node, caps=_source_caps(fmt, width, height))
 
 
-def record_description(node, width, height, path, audio=True, quality="standard"):
+def record_description(node, width, height, path, audio=True, quality="standard", fmt="NV12"):
     # Sources by name: stopping pushes the end of stream right after them (see _stop_recording). The MP4 is written in
     # one-second fragments, so that a recording cut short (the app killed, the tablet off) still plays up to there.
-    video = ("pipewiresrc name=vsrc target-object={node} stream-properties=props,media.type=Video,media.category=Capture,media.role=Camera ! video/x-raw,format=NV12,width={w},height={h} ! queue max-size-buffers=8 "
+    video = ("pipewiresrc name=vsrc target-object={node} stream-properties=props,media.type=Video,media.category=Capture,media.role=Camera ! {caps}! queue max-size-buffers=8 "
              "! vapostproc ! vah264enc bitrate={rate} ! h264parse name=parse ! queue ! mux. "
-             ).format(node=node, w=width, h=height, rate=video_bitrate(width, height, quality))
+             ).format(node=node, caps=_source_caps(fmt, width, height), rate=video_bitrate(width, height, quality))
     sound = "pulsesrc name=asrc ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! fdkaacenc ! queue ! mux. " if audio else ""
     return video + sound + "mp4mux name=mux fragment-duration=1000 ! filesink location=\"{}\"".format(path.replace("\"", "\\\""))
 
@@ -272,10 +283,10 @@ def main():
             return self._key
 
         def _get_labels(self):
-            return [self._cameras[k]["label"] for k, _, _ in CAMERAS if k in self._cameras]
+            return [self._cameras[k]["label"] for k, _, _, _ in CAMERAS if k in self._cameras]
 
         def _get_keys(self):
-            return [k for k, _, _ in CAMERAS if k in self._cameras]
+            return [k for k, _, _, _ in CAMERAS if k in self._cameras]
 
         def _get_size(self):
             cam = self._cameras.get(self._key)
@@ -659,7 +670,7 @@ def main():
                 self._boost(False)
             cam = self._cameras[key]
             try:
-                self._preview = Gst.parse_launch(preview_description(cam["node"], *cam["size"]))
+                self._preview = Gst.parse_launch(preview_description(cam["node"], *cam["size"], fmt=cam["format"]))
             except Exception as exc:          # noqa: BLE001 - GLib errors have no common base worth naming
                 self._error = "Cannot start the camera: {}".format(exc)
                 self.changed.emit()
@@ -791,7 +802,7 @@ def main():
             path = output_path(folder(QStandardPaths.StandardLocation.PicturesLocation, "Camera"), "video")
             try:
                 rec = Gst.parse_launch(record_description(cam["node"], *cam["size"], path, audio=self._audio,
-                                                          quality=self._video_quality))
+                                                          quality=self._video_quality, fmt=cam["format"]))
             except Exception as exc:          # noqa: BLE001
                 self.message.emit("Cannot record: {}".format(exc))
                 return
