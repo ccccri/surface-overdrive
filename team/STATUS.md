@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock with the infrared camera (T-23) is first.** It is in the image (D-029), never tried as a whole. Agent: read the CI log of the build. Owner: T-27 (update, restart, `overdrivectl face on`, enroll, try; `team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed` on the tablet.
+**Face unlock with the infrared camera (T-23) is first.** It is in the image built on 2026-12-07 (CI run 47853821987, green, Gaze 0.6.1), never tried as a whole. Owner: T-27 (update, restart, `overdrivectl face on`, enroll, try; `team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed` on the tablet.
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;

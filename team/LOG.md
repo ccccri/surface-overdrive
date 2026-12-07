@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — CI built the image with face unlock
+**Request:** where is the build?
+**Done:** read the log of run 47853821987: success; Gaze 0.6.1 patched and installed, its lock-screen wiring taken back, bridge compiled; no `warning:` fallbacks seen.
+**Verified:** by the CI log only. Not verified: anything on the tablet.
+**Not done / open:** T-27. This note is committed but not pushed (a push would start another build).
+**Next:** the owner updates, restarts and tries face unlock.
+
 ## 2026-12-07 — claude — Face unlock integrated in the image (T-23, D-029)
 **Request:** go on: module, bridge and image integration; follow Gaze's newest version and stop the build on a mismatch.
 **Done:** `ir/` bridge, `src/overdrive/face.py` + `overdrivectl face`, polkit action, units, udev rule, `ci/build_gaze.sh`, `ci/patch_gaze.py`,
