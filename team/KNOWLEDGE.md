@@ -234,3 +234,4 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   a **copy** of `/usr/lib/pam.d/plasmalogin` in `/etc/pam.d` with Gaze after our PIN line; the face is checked **when the form is submitted** (Plasma Login
   Manager has no up-front biometric service here). The copy would hide later vendor changes: `face refresh` (ExecStartPre of `gazed`) makes it anew.
   `gaze-kde-pam` honors `GAZE_KDE_*` variables for the paths, so it can be tried on copies without root.
+- `git push` from the PC (2026-12-07): the credential helper is `gh` from Homebrew, which is no longer installed. The owner installs it and logs in.
