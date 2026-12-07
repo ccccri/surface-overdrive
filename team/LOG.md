@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-07 — claude — How to give commands for the tablet
+**Request:** the owner: give tablet commands ready to paste on the PC over ssh (typing on the tablet is slow); IR preview laggy (<1 fps) during enrollment.
+**Done:** `team/CONTEXT.md` and `team/USER_STEPS.md` say so. Read on the tablet: the test bundle is not installed yet (config still level maximum, rgb empty,
+enrollment `run_rgb: false`); CPU idle afterwards. The lag is not measured: suspected the large models per frame on the Pentium (maximum).
+**Verified:** by reading the journal and the config over ssh only.
+**Not done / open:** measure the enrollment frame rate after the test install; if the large detector is the cause, consider the standard detector with the large recognizer.
+**Next:** the owner runs the deploy command from the PC; the agent measures.
+
 ## 2026-12-07 — claude — Face unlock: switch on Gaze's page, dark unlock with IR, test install on the tablet (T-23)
 **Request:** the owner: switch must be on Gaze's page, not Screen Locking; strictest security except what stops unlocking in the dark; test on the tablet by
 hand instead of waiting for CI each time; Bazaar replacing Discover entirely (queued, T-28).

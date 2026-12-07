@@ -39,7 +39,7 @@ Healthy output: a frame count for every second for about ten seconds. If the cou
 
 Only after an image with face unlock has been built (the agent says so).
 
-1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart. (2026-12-07: first as a test install, `sudo bash /var/tmp/so-deploy/deploy.sh`, gone at restart.)
+1. Update (Discover, or `sudo rpm-ostree upgrade`) and restart. (2026-12-07: first as a test install, from the PC: `distrobox-host-exec ssh -t surface 'sudo bash /var/tmp/so-deploy/deploy.sh'`, gone at restart.)
 2. System Settings > Gaze: the switch at the top, "Unlock the lock and login screens with your face" (asks for the password; the first time Gaze downloads
    its models, a few minutes). Same as `overdrivectl face on` in a terminal.
 3. On the same page: enroll your face (again if it was enrolled before this update: the cameras and the level changed). Both cameras

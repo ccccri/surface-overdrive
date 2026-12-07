@@ -8,6 +8,8 @@ happening now is in `STATUS.md`. Technical lessons and recipes are in `KNOWLEDGE
 - A single person, the owner of the tablet and of the repository (GitHub account `ccccri`). It is a personal project: no other models, no other users.
   Refer to the owner as "the owner" or "they" (no pronoun was ever given).
 - Writes to the agents in Italian, often from bed or from another device; expects answers in Italian, short and plain. Everything in the repository is English (D-005).
+- Commands for the tablet are given **ready to paste on the PC** (the Claude desktop app's terminal, in the distrobox container), run over ssh:
+  `distrobox-host-exec ssh -t surface '<command>'` (`-t` so sudo can ask for the password). Typing on the tablet's on-screen keyboard is slow (2026-12-07).
 - Judges by **using the tablet**: the owner's tests are the real acceptance. They asked for work to be re-checked, repeated and tested before it is called finished,
   and for reports that say plainly what was and was not tried.
 - Dislikes (said so): text that opens inside layouts, separators or frames that flag our additions, buttons that make the keyboard or a page huge, being told a fix is
