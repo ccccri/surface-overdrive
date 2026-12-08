@@ -20,6 +20,20 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-08 — claude — Enrollment: drawn face guide, wider dialog, capture without freeze (T-23)
+**Request:** the owner (so-deploy4 much better): the 4:3 picture should fill the dialog's width and be larger; the capture lags for a moment; they do not
+want to see themselves in infrared (a 3D face that tilts as the user should, or whatever Windows Hello does).
+**Done:** `ci/patch_gaze.py kcm`: new property `enrollPromptId` (the prompt id from EnrollStatus); dialog width min(60 units, window width - 2, 0.66 of the
+window height in 4:3 + 2); the stage fills the width at 4:3; by default a drawn face (QML rectangles) whose eyes/nose/mouth slide toward the asked direction,
+pulsing arrow outside it, green with a check on "captured"/done; a "Show the camera" switch left of the buttons brings the preview back (the image source is
+empty otherwise). `patches/gaze/0001`: item 4, IR-only loop aligns the chosen pose on the camera loop (`detect_aligned_when`) and runs the recognizer on a
+spawned thread, polled with try_recv; the loop keeps reading frames and sending status meanwhile. Test fixture extended. Bundle /var/tmp/so-deploy5
+(gazed + KCM only).
+**Verified:** unit tests (306 OK); the patch applies to clean v0.6.1 (git apply --check); gazed and the KCM built in fedora:45 (qmllint found nothing).
+Not tried on the tablet. Direction of the drawn face (mirror-like: look-left moves features left) chosen to match Gaze's mirrored preview: check by eye.
+**Not done / open:** the owner's test of so-deploy5; GPU (OpenVINO) experiment; LED current; same-day CI versions; Windows Hello's own setup screen not looked up.
+**Next:** the owner runs `distrobox-host-exec ssh -t surface 'sudo bash /var/tmp/so-deploy5/deploy.sh'`, reopens System Settings, enrolls a face.
+
 ## 2026-12-08 — claude — Face unlock: infrared only with the large recognizer (T-23, D-033)
 **Request:** the owner: dialog better but the preview wide and low; make it large and full frame (4:3); infrared only is fine (as Windows Hello), use the
 large model; the front camera only as a picture while enrolling.

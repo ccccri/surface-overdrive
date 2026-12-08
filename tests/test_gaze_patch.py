@@ -29,17 +29,37 @@ class GazePatchTest(unittest.TestCase):
 class KcmPatchTest(unittest.TestCase):
     TEXTS = {
         "gazekcm.h": ("    Q_PROPERTY(QString testMessage READ testMessage NOTIFY testChanged)\n    Q_INVOKABLE void testFace();\n"
-                      "    void testChanged();\n    QTimer m_testReset;\n"),
-        "gazekcm.cpp": '#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n',
+                      "    void testChanged();\n    QTimer m_testReset;\n"
+                      "    Q_PROPERTY(uint steps READ steps NOTIFY enrollChanged)\n"
+                      "    uint steps() const { return m_steps; }\n    uint m_steps = 0;\n"),
+        "gazekcm.cpp": ('#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n'
+                        '    m_prompt = i18n("Starting enrollment…");\n'
+                        "    const QString id = args.at(4).toString();\n"),
         "ui/main.qml": ('    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
                         "        preferredWidth: Kirigami.Units.gridUnit * 22\n"
                         "        onClosed: kcm.stopEnroll()\n"
+                        "            Rectangle {\n"
                         "                Layout.fillWidth: true\n"
                         "                Layout.preferredHeight: Kirigami.Units.gridUnit * 14\n"
                         "                visible: enrollDialog.started\n"
                         '                color: "black"\n'
+                        "                radius: Kirigami.Units.cornerRadius\n"
+                        "                clip: true\n"
+                        "\n"
+                        "                Image {\n"
+                        "                    anchors.fill: parent\n"
+                        "                    source: kcm.preview\n"
                         "                    fillMode: Image.PreserveAspectFit\n"
-                        "                    cache: false\n"),
+                        "                    cache: false\n"
+                        "                    visible: kcm.preview.length > 0\n"
+                        "                }\n"
+                        "                QQC2.BusyIndicator {\n"
+                        "                    anchors.centerIn: parent\n"
+                        '                    running: kcm.enrollState === "running" && kcm.preview.length === 0\n'
+                        "                }\n"
+                        "            }\n"
+                        "                Item { Layout.fillWidth: true }\n"
+                        "                QQC2.Button {\n"),
     }
 
     def test_switch_once_and_again(self):
@@ -50,8 +70,13 @@ class KcmPatchTest(unittest.TestCase):
         qml = out["ui/main.qml"]
         self.assertLess(qml.index("refreshSurfaceFace()"), qml.index('title: i18n("Enrolled Faces")'))
         self.assertLess(qml.index("header: ColumnLayout"), qml.index("kcm.setSurfaceFace(checked)"))
-        self.assertIn("id: previewImage", qml)                             # the frame takes the picture's shape
-        self.assertIn("gridUnit * 44", qml)                                 # a large dialog
+        self.assertIn("Math.round(width * 3 / 4)", qml)                    # the frame in the cameras' shape, full width
+        self.assertIn("gridUnit * 60", qml)                                 # a large dialog
+        self.assertIn('source: showCamera.checked ? kcm.preview : ""', qml)  # no infrared picture unless asked for
+        self.assertIn("kcm.enrollPromptId", qml)                            # the drawn face follows the prompt
+        self.assertLess(qml.index("id: showCamera"), qml.index("Item { Layout.fillWidth: true }"))  # left of the buttons
+        self.assertIn("m_promptId = id;", out["gazekcm.cpp"])
+        self.assertIn("READ enrollPromptId", out["gazekcm.h"])
         self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
         self.assertNotIn("gridUnit * 14", qml)
         self.assertEqual(patch_gaze.patch_kcm(out), out)

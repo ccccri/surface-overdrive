@@ -10,12 +10,15 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
 3. The Surface Go's front camera comes out of libcamera already mirrored; Gaze mirrors every frame, so its preview was not a
    mirror and "turn left" needed a turn to the right. A videoflip after libcamerasrc puts it right (this image only knows
    this tablet).
+4. Even so, the capture itself froze enrollment for the recognizer's 650 ms. With the infrared camera alone (this image's
+   setting, D-033) the chosen pose is aligned on the camera loop and its embedding computed on another thread
+   (detect_aligned_when): the camera keeps being read and the status keeps coming while the recognizer works.
 
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
-@@ -294,6 +294,54 @@
+@@ -294,6 +294,78 @@
      }
  }
  
@@ -57,6 +60,30 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +            pitch: res.pitch,
 +        }),
 +    ))
++}
++
++/// Surface Overdrive: the cheap half of `process_frame_when` (detection, pose, alignment). The recognizer
++/// (650 ms for the large one on the Surface Go's Pentium) then runs on another thread, so the camera loop
++/// keeps reading frames and enrollment does not freeze while a pose is being captured.
++pub(super) fn detect_aligned_when(
++    checker: &mut FaceChecker,
++    frame: &Mat,
++    wanted: impl FnOnce(f32, f32) -> bool,
++) -> anyhow::Result<(CaptureStatus, Option<(image::RgbImage, f32, f32)>)> {
++    let (status, result_opt) = checker.capture_status(frame)?;
++    if status != CaptureStatus::Usable {
++        return Ok((status, None));
++    }
++    let Some(res) = result_opt else {
++        return Ok((status, None));
++    };
++    if !wanted(res.yaw, res.pitch) {
++        return Ok((status, None));
++    }
++    let (Some(kpss), Some(mat_rgb)) = (res.kpss, res.mat_rgb) else {
++        return Ok((status, None));
++    };
++    Ok((status, Some((align_face(&mat_rgb, &kpss, 0)?, res.yaw, res.pitch))))
 +}
 +
 +/// Surface Overdrive: libcamera's first frames after the camera opens are black; the preview skips them
@@ -169,25 +196,68 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                                  let (status, result_opt) = {
                                      let mut recognizer = recognizer_ir_arc.blocking_lock();
-@@ -842,10 +843,16 @@
+@@ -807,6 +808,8 @@
+                     let mut captured_for_step = false;
+                     let mut pose_stability = EnrollmentPoseStability::default();
+                     let mut pose_baseline = None;
++                    // Surface Overdrive: the embedding of the chosen pose, computed off the camera loop.
++                    let mut pending: Option<(usize, f32, f32, std::sync::mpsc::Receiver<anyhow::Result<ndarray::Array1<f32>>>)> = None;
+ 
+                     while let Some(frame) = cam.next_interruptible(&stop_clone) {
+                         if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+@@ -824,6 +827,28 @@
+                             pose_stability.reset();
+                         }
+ 
++                        if let Some((step, yaw, pitch, rx)) = pending.take() {
++                            match rx.try_recv() {
++                                Err(std::sync::mpsc::TryRecvError::Empty) => pending = Some((step, yaw, pitch, rx)),
++                                Err(std::sync::mpsc::TryRecvError::Disconnected) => {}
++                                Ok(Err(error)) => {
++                                    let message = format!("IR inference failed: {error:#}");
++                                    error!("{message}");
++                                    let _ = tx.blocking_send(EnrollMsg::Error(message));
++                                    return;
++                                }
++                                Ok(Ok(embedding)) => {
++                                    if step == current_step {
++                                        if prompts[step] == EnrollPrompt::LookStraight {
++                                            pose_baseline = Some((yaw, pitch));
++                                        }
++                                        let _ = tx.blocking_send(EnrollMsg::Captured(step, Spectrum::Ir, embedding));
++                                        captured_for_step = true;
++                                    }
++                                }
++                            }
++                        }
++
+                         if captured_for_step {
+                             std::thread::sleep(Duration::from_millis(100));
+                             continue;
+@@ -842,10 +867,20 @@
                          preview.offer(&frame);
  
                          let prompt = prompts[current_step];
 +                        let mut pose_ready = false;
++
++                        if pending.is_some() {
++                            // The pose is taken; the preview keeps flowing until its embedding is ready.
++                            continue;
++                        }
  
                          let (status, result_opt) = {
-                             let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                            let mut recognizer = recognizer_ir_arc.blocking_lock();
 -                            match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
 +                            let wanted = |yaw: f32, pitch: f32| {
 +                                let is_stable = pose_stability.update(prompt, yaw, pitch);
 +                                pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
 +                                pose_ready
 +                            };
-+                            match process_frame_when(&mut checker, &mut recognizer, &frame, false, wanted) {
++                            match detect_aligned_when(&mut checker, &frame, wanted) {
                                  Ok(res) => res,
                                  Err(error) => {
                                      let message = format!("IR inference failed: {error:#}");
-@@ -858,16 +865,8 @@
+@@ -858,21 +893,14 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
  
@@ -201,11 +271,22 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 -                            );
 -
 -                            if is_stable && pose_matches {
+-                                if prompt == EnrollPrompt::LookStraight {
+-                                    pose_baseline = Some((data.yaw, data.pitch));
+-                                }
+-                                let _ = tx.blocking_send(EnrollMsg::Captured(current_step, Spectrum::Ir, data.embedding));
+-                                captured_for_step = true;
 +                        if status == CaptureStatus::Usable {
-+                            if let Some(data) = result_opt.filter(|_| pose_ready) {
-                                 if prompt == EnrollPrompt::LookStraight {
-                                     pose_baseline = Some((data.yaw, data.pitch));
-                                 }
++                            if let Some((aligned, yaw, pitch)) = result_opt.filter(|_| pose_ready) {
++                                let (done_tx, done_rx) = std::sync::mpsc::channel();
++                                let recognizer = recognizer_ir_arc.clone();
++                                std::thread::spawn(move || {
++                                    let _ = done_tx.send(recognizer.blocking_lock().get_embedding(&aligned));
++                                });
++                                pending = Some((current_step, yaw, pitch, done_rx));
+                             }
+                         } else {
+                             pose_stability.reset();
 --- a/crates/gaze-vision/src/camera/source.rs
 +++ b/crates/gaze-vision/src/camera/source.rs
 @@ -817,7 +817,10 @@

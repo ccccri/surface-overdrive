@@ -10,6 +10,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 - Enrollment follows the face at the camera's pace: the large model runs only on the frame whose pose is right (it took 0.65 s on every frame).
 - Gaze's enrollment window: large, the whole picture in its own shape (no black bars), no longer dragged around or bounced by a finger.
   Tried on the Surface from a test install: the window could no longer be dragged; the rest **not yet tried**.
+- Enrollment shows a drawn face that turns the way you should turn (with an arrow), instead of the infrared picture; the switch "Show the camera" brings
+  the picture back. The window is as wide as the screen allows with the picture area filling it. The capture no longer freezes enrollment: the large model
+  works on another thread while the camera keeps going. Built and unit-tested, **not yet tried** on the Surface (test install /var/tmp/so-deploy5).
 
 ## 2026-12-07
 
