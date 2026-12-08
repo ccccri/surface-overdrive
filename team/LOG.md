@@ -20,6 +20,17 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-08 — claude — Face unlock: infrared only with the large recognizer (T-23, D-033)
+**Request:** the owner: dialog better but the preview wide and low; make it large and full frame (4:3); infrared only is fine (as Windows Hello), use the
+large model; the front camera only as a picture while enrolling.
+**Done:** `patches/gaze/0001-...patch` (applied by `ci/build_gaze.sh`, `patch` added, Containerfile copies `patches/gaze/`): recognizer only on the wanted
+pose in all three enrollment loops, front camera flip, preview without IR flashes/black frames. `face.py` SETTINGS_VERSION 4: rgb "", standard detector,
+accurate recognizer, 0.6. Dialog: 44 units wide, preview in the picture's shape capped at 55% of the window height. Texts (switch, tour). D-033.
+Test bundle /var/tmp/so-deploy4 on the tablet. The front-camera-as-picture idea is not possible (cameras cannot stream together).
+**Verified:** unit tests; the patch applies to a clean v0.6.1 (git apply --check); gazed and the KCM built in fedora:45. Not tried on the tablet yet.
+**Not done / open:** the owner's test of so-deploy4; GPU experiment; LED current.
+**Next:** the owner runs `sudo bash /var/tmp/so-deploy4/deploy.sh`, deletes the old faces, enrolls, tries unlock in light and dark.
+
 ## 2026-12-08 — claude — Face unlock: model speed, camera limits, enrollment dialog fitted (T-23)
 **Request:** the owner tried enrollment and the test: slow with "maximum", preview flashing IR, left/right reversed, black bars, dialog content dragged
 about; LED weaker than on Windows; wants maximum models, the two cameras in parallel, the GPU tried; offered to reinstall Windows for reverse engineering.

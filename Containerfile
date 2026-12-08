@@ -148,6 +148,7 @@ RUN mkdir -p /out/usr/lib64/ladspa \
 # patches, a patch that does not fit stops the build (D-029)
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS gaze
 COPY ci/build_gaze.sh ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /src/ci/
+COPY patches/gaze/ /src/patches/gaze/
 RUN /src/ci/build_gaze.sh /out
 
 # ---- Gaze's page in System Settings with the switch of face unlock (ci/patch_gaze.py kcm), built against this Plasma

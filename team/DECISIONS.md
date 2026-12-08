@@ -120,3 +120,9 @@ tried there first; the CI build and the update are the final confirmation, not t
 **D-032 · 2026-12-07 · Owner — Bazaar replaces Discover entirely (T-28, queued after face unlock).** The look and the curated apps of Bazaar (Universal Blue's
 Flatpak store); Discover removed; the owner would like one app doing both (Bazaar plus system updates), acknowledging it is not easy.
 
+**D-033 · 2026-12-08 · Owner — Face unlock with the infrared camera alone and the large recognizer (supersedes the two-camera part of D-030).**
+The two cameras cannot stream together on this tablet (team/KNOWLEDGE.md), so every check switched cameras; with "fallback_on_dark" the infrared camera
+already decided alone in the dark, so the front camera added time, not a higher floor. Windows Hello also uses infrared only. Gaze runs: no RGB camera, small
+detector (23 ms), "maximum"'s recognizer w600k_r50 (649 ms), threshold 0.6, infrared liveness model, attention, TPM. The owner wanted the front camera as a
+picture to centre the face during enrollment: not possible while the infrared camera streams; the preview is the infrared one, large and full frame.
+

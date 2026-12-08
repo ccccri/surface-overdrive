@@ -1,4 +1,4 @@
-"""Face unlock: Gaze (github.com/GunduLabs/gaze) with the front camera and the infrared camera (ir/) together.
+"""Face unlock: Gaze (github.com/GunduLabs/gaze) with the infrared camera (ir/), like Windows Hello.
 
 Off until the owner turns it on, with the switch at the top of Gaze's page in System Settings (ci/patch_gaze.py kcm) or
 `overdrivectl face on`. "On" sets Gaze up for the Surface
@@ -24,16 +24,16 @@ LOGIN_FLAG = "/etc/gaze/login-enabled"  # written by gaze-kde-pam enable-login
 BRIDGE_STATE = "/run/overdrive-irbridge.json"
 # which SETTINGS a configuration has; when the image brings new ones, they are applied once at the next start of gazed
 STAMP = "/etc/gaze/surface-overdrive-settings"
-SETTINGS_VERSION = "3"
+SETTINGS_VERSION = "4"
 
-# The Surface's cameras and Gaze's strictest checks except one (D-030, the owner, 2026-12-07: the tablet travels, and it must
-# still unlock in a dim room). Like the "maximum" level: the larger models, threshold 0.6, both cameras must recognise the
-# face. Unlike it: when the front camera's picture is too dark, or it sees no face for half a second, the infrared camera
-# alone decides ("fallback_on_dark" instead of "and"). So covering the front camera leaves the infrared check alone, with its
-# own liveness model; a screen shows nothing in infrared.
+# The infrared camera alone, with Gaze's large recognizer (D-033, the owner, 2026-12-08). The front camera is left out: on this
+# tablet the two cannot stream at the same time (team/KNOWLEDGE.md), so every check switched cameras; with "fallback_on_dark"
+# the infrared camera already decided alone in the dark, so the front camera never raised the floor, only the time. The
+# recognizer is "maximum"'s (w600k_r50, 649 ms a frame on the Pentium), the detector the small one (23 ms against 293 ms) so
+# the face is followed at the camera's pace; threshold 0.6 as "maximum"; the infrared liveness model, eyes on the tablet, TPM.
 SETTINGS = {
     "cameras": {
-        "rgb": "libcamera:\\_SB_.PCI0.LNK1",          # the front camera, through libcamera (gazed has no PipeWire session)
+        "rgb": "",                                    # no front camera (see above)
         "ir": "/dev/video42",                         # the bridge's node only root can feed
         "ir_source_marker": "/run/surface_ir_bridge_dev",
         "ir_source_driver": "ipu3-cio2",
@@ -42,7 +42,7 @@ SETTINGS = {
         # gets "Device or resource busy" (image/rootfs/.../91-surface-overdrive-camera-suspend.conf)
         "parallel_capture": "never",
     },
-    "security": {"level": "custom", "detector": "accurate", "recognizer": "accurate",
+    "security": {"level": "custom", "detector": "standard", "recognizer": "accurate",
                  "rgb_threshold": 0.6, "ir_threshold": 0.6, "hybrid_policy": "fallback_on_dark"},
     "auth": {"require_attention": True},              # eyes open and on the tablet
     "liveness": {"enabled": True, "ir_model": True},  # photo and screen checks, the infrared one included

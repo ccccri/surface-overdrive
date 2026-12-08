@@ -2,6 +2,15 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-08
+
+- **Face unlock with the infrared camera alone**, as Windows Hello does, with Gaze's large recognizer (the "maximum" one) and threshold 0.6, the infrared
+  liveness check and eyes on the tablet. The front camera is no longer used: on this Surface the two cameras cannot run at the same time, so every check
+  switched between them and took seconds. Faces must be enrolled again.
+- Enrollment follows the face at the camera's pace: the large model runs only on the frame whose pose is right (it took 0.65 s on every frame).
+- Gaze's enrollment window: large, the whole picture in its own shape (no black bars), no longer dragged around or bounced by a finger.
+  Tried on the Surface from a test install: the window could no longer be dragged; the rest **not yet tried**.
+
 ## 2026-12-07
 
 - **Face unlock, second round** (after the owner's first try on the Surface: enrolling worked with the infrared camera alone, the LED did not visibly light).

@@ -102,10 +102,10 @@ class SettingsTest(unittest.TestCase):
     def test_kcm_file(self):
         out = face.set_toml(KCM_CONFIG, face.SETTINGS)
         parsed = tomllib.loads(out)
-        self.assertEqual(parsed["cameras"]["rgb"], "libcamera:\\_SB_.PCI0.LNK1")
+        self.assertEqual(parsed["cameras"]["rgb"], "")                      # infrared only (D-033)
         self.assertEqual(parsed["security"]["level"], "custom")
         self.assertEqual(parsed["security"]["hybrid_policy"], "fallback_on_dark")   # the infrared camera alone in the dark
-        self.assertEqual((parsed["security"]["detector"], parsed["security"]["recognizer"]), ("accurate", "accurate"))
+        self.assertEqual((parsed["security"]["detector"], parsed["security"]["recognizer"]), ("standard", "accurate"))
         self.assertEqual(parsed["security"]["rgb_threshold"], 0.6)
         self.assertTrue(parsed["liveness"]["ir_model"])
         self.assertEqual(parsed["auth"]["abort_if_ssh"], True)
@@ -117,7 +117,7 @@ class SettingsTest(unittest.TestCase):
         text = ('[cameras]\n# rgb = ["usb:046d:081b", "primary"]\nrgb = [\n  "usb:1:2",\n  "primary",\n]\n'
                 'dark_luma_threshold = 20\n\n[[cameras.fallback]]\nrgb = "usb:045e:0991"\n')
         parsed = tomllib.loads(face.set_toml(text, face.SETTINGS))
-        self.assertEqual(parsed["cameras"]["rgb"], "libcamera:\\_SB_.PCI0.LNK1")
+        self.assertEqual(parsed["cameras"]["rgb"], "")
         self.assertEqual(parsed["cameras"]["dark_luma_threshold"], 20)
         self.assertEqual(parsed["cameras"]["fallback"][0]["rgb"], "usb:045e:0991")
         self.assertEqual(parsed["storage"]["encrypt_templates"], True)  # a missing section is added

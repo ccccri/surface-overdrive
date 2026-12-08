@@ -107,7 +107,7 @@ void GazeKcm::setSurfaceFace(bool on)
             text: kcm.surfaceFace.busy === true
                   ? i18n("Changing… the first time, Gaze downloads its models: a few minutes.")
                   : kcm.surfaceFace.enabled !== true
-                  ? i18n("The front and infrared cameras recognize you together; in the dark the infrared camera alone. The password, PIN and pattern keep working.")
+                  ? i18n("The infrared camera recognizes you, in the light and in the dark, as Windows Hello did. The password, PIN and pattern keep working.")
                   : kcm.surfaceFace.daemon !== true
                   ? i18n("On, but Gaze is not running: turn it off and on again, or restart the tablet.")
                   : kcm.surfaceFace.led === "dark"
@@ -130,13 +130,25 @@ void GazeKcm::setSurfaceFace(bool on)
 # content could be dragged about and "Done" swung sideways)
 KCM_REPLACE = (
     ("ui/main.qml",
-     """                Layout.preferredHeight: Kirigami.Units.gridUnit * 14
+     """        preferredWidth: Kirigami.Units.gridUnit * 22
+""",
+     """        // %s: large, so that the face can be centred (it was 22 units wide)
+        preferredWidth: Math.min(Kirigami.Units.gridUnit * 44, (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2)
+""" % KCM_MARK),
+    ("ui/main.qml",
+     """                Layout.fillWidth: true
+                Layout.preferredHeight: Kirigami.Units.gridUnit * 14
                 visible: enrollDialog.started
                 color: "black"
 """,
-     """                // %s: the picture fills the frame (no black bars) and the frame is never so tall that the
-                // dialog must scroll on the tablet's screen
-                Layout.preferredHeight: Math.round(Math.min(width * 9 / 16, (enrollDialog.parent ? enrollDialog.parent.height : 720) * 0.4))
+     """                // %s: the whole frame in its own shape (4:3 from the infrared camera), no black bars, as large as the
+                // dialog allows without making it scroll on the tablet's screen
+                readonly property real ratio: previewImage.implicitWidth > 0 ? previewImage.implicitHeight / previewImage.implicitWidth : 3 / 4
+                readonly property real widest: Math.min(enrollDialog.preferredWidth - enrollDialog.leftPadding - enrollDialog.rightPadding,
+                                                        (enrollDialog.parent ? enrollDialog.parent.height : 800) * 0.55 / ratio)
+                Layout.alignment: Qt.AlignHCenter
+                Layout.preferredWidth: Math.round(widest)
+                Layout.preferredHeight: Math.round(widest * ratio)
                 visible: enrollDialog.started
                 color: "black"
 """ % KCM_MARK),
@@ -144,7 +156,8 @@ KCM_REPLACE = (
      """                    fillMode: Image.PreserveAspectFit
                     cache: false
 """,
-     """                    fillMode: Image.PreserveAspectCrop
+     """                    id: previewImage
+                    fillMode: Image.PreserveAspectFit
                     cache: false
 """),
     ("ui/main.qml",

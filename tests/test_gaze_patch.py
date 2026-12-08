@@ -32,7 +32,9 @@ class KcmPatchTest(unittest.TestCase):
                       "    void testChanged();\n    QTimer m_testReset;\n"),
         "gazekcm.cpp": '#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n',
         "ui/main.qml": ('    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
+                        "        preferredWidth: Kirigami.Units.gridUnit * 22\n"
                         "        onClosed: kcm.stopEnroll()\n"
+                        "                Layout.fillWidth: true\n"
                         "                Layout.preferredHeight: Kirigami.Units.gridUnit * 14\n"
                         "                visible: enrollDialog.started\n"
                         '                color: "black"\n'
@@ -48,7 +50,8 @@ class KcmPatchTest(unittest.TestCase):
         qml = out["ui/main.qml"]
         self.assertLess(qml.index("refreshSurfaceFace()"), qml.index('title: i18n("Enrolled Faces")'))
         self.assertLess(qml.index("header: ColumnLayout"), qml.index("kcm.setSurfaceFace(checked)"))
-        self.assertIn("Image.PreserveAspectCrop", qml)                     # no black bars
+        self.assertIn("id: previewImage", qml)                             # the frame takes the picture's shape
+        self.assertIn("gridUnit * 44", qml)                                 # a large dialog
         self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
         self.assertNotIn("gridUnit * 14", qml)
         self.assertEqual(patch_gaze.patch_kcm(out), out)

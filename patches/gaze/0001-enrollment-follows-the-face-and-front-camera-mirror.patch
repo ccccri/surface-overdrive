@@ -1,0 +1,222 @@
+Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front camera's mirror.
+
+1. Enrollment ran the recognizer on every frame. On the Pentium 4415Y the large recognizer (w600k_r50) takes 649 ms a
+   frame and the small detector 23 ms (measured with gazed's Benchmark method, 2026-12-08), so the preview and the pose
+   check moved at about 1.5 frames a second. Now the detector and the pose check run on every frame, and the recognizer
+   only on the frame whose pose is stable and the one asked for (process_frame_when): same captures, same models, the
+   preview at the camera's pace (front camera alone, infrared alone, or both). The unlock path (process_frame_sync) is unchanged.
+2. With both cameras taken one after the other, the preview showed the infrared frame at every captured pose and a few
+   black frames each time the front camera came back: the preview now stays on the front camera and skips black frames.
+3. The Surface Go's front camera comes out of libcamera already mirrored; Gaze mirrors every frame, so its preview was not a
+   mirror and "turn left" needed a turn to the right. A videoflip after libcamerasrc puts it right (this image only knows
+   this tablet).
+
+Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
+
+--- a/crates/gazed/src/daemon/verify.rs
++++ b/crates/gazed/src/daemon/verify.rs
+@@ -294,6 +294,54 @@
+     }
+ }
+ 
++/// Surface Overdrive: like `process_frame_sync`, but the recognizer (the costly model: 650 ms a frame for
++/// w600k_r50 on the Surface Go's Pentium, 23 ms for the detector) runs only when `wanted(yaw, pitch)` says this
++/// pose is the one to capture. Enrollment then follows the face at the detector's pace. A usable frame that
++/// is not wanted comes back as (Usable, None).
++pub(super) fn process_frame_when(
++    checker: &mut FaceChecker,
++    recognizer: &mut FaceRecognizer,
++    frame: &Mat,
++    keep_liveness_frame: bool,
++    wanted: impl FnOnce(f32, f32) -> bool,
++) -> anyhow::Result<(CaptureStatus, Option<FaceData>)> {
++    let (status, result_opt) = checker.capture_status(frame)?;
++    if status != CaptureStatus::Usable {
++        return Ok((status, None));
++    }
++    let Some(res) = result_opt else {
++        return Ok((status, None));
++    };
++    if !wanted(res.yaw, res.pitch) {
++        return Ok((status, None));
++    }
++    let (Some(kpss), Some(mat_rgb), Some((x1, y1, x2, y2))) = (res.kpss, res.mat_rgb, res.bbox) else {
++        return Ok((status, None));
++    };
++    let aligned = align_face(&mat_rgb, &kpss, 0)?;
++    let embedding = recognizer.get_embedding(&aligned)?;
++    Ok((
++        status,
++        Some(FaceData {
++            embedding,
++            liveness_frame: keep_liveness_frame.then_some(mat_rgb),
++            frame_size: (res.width, res.height),
++            bbox: [x1, y1, x2, y2],
++            kpss,
++            yaw: res.yaw,
++            pitch: res.pitch,
++        }),
++    ))
++}
++
++/// Surface Overdrive: libcamera's first frames after the camera opens are black; the preview skips them
++/// (and so does not flash black each time enrollment hands the camera back from the infrared one).
++pub(super) fn preview_worthy(frame: &Mat) -> bool {
++    opencv::core::mean(frame, &opencv::core::no_array())
++        .map(|m| m[0] + m[1] + m[2] > 3.0 * 6.0)
++        .unwrap_or(true)
++}
++
+ // Strip the square padding first, since its black bars read as a replay bezel
+ // to the anti-spoof model.
+ pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
+--- a/crates/gazed/src/daemon/interface.rs
++++ b/crates/gazed/src/daemon/interface.rs
+@@ -515,13 +515,21 @@
+                                 }
+ 
+                                 let frame = checker.orient(frame);
+-                                preview.offer(&frame);
++                                if preview_worthy(&frame) {
++                                    preview.offer(&frame);
++                                }
+ 
+                                 let prompt = prompts[current_step];
++                                let mut pose_ready = false;
+ 
+                                 let (status, result_opt) = {
+                                     let mut recognizer = recognizer_rgb_arc.blocking_lock();
+-                                    match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
++                                    let wanted = |yaw: f32, pitch: f32| {
++                                        let is_stable = pose_stability.update(prompt, yaw, pitch);
++                                        pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
++                                        pose_ready
++                                    };
++                                    match process_frame_when(&mut checker, &mut recognizer, &frame, false, wanted) {
+                                         Ok(res) => res,
+                                         Err(error) => {
+                                             let message = format!("RGB inference failed: {error:#}");
+@@ -534,16 +542,8 @@
+ 
+                                 let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
+ 
+-                                if status == CaptureStatus::Usable && let Some(data) = result_opt {
+-                                    let is_stable = pose_stability.update(prompt, data.yaw, data.pitch);
+-                                    let pose_matches = enrollment_pose_matches(
+-                                        prompt,
+-                                        data.yaw,
+-                                        data.pitch,
+-                                        pose_baseline,
+-                                    );
+-
+-                                    if is_stable && pose_matches {
++                                if status == CaptureStatus::Usable {
++                                    if let Some(data) = result_opt.filter(|_| pose_ready) {
+                                         if prompt == EnrollPrompt::LookStraight {
+                                             pose_baseline = Some((data.yaw, data.pitch));
+                                         }
+@@ -607,13 +607,21 @@
+                         }
+ 
+                         let frame = checker.orient(frame);
+-                        preview.offer(&frame);
++                        if preview_worthy(&frame) {
++                            preview.offer(&frame);
++                        }
+ 
+                         let prompt = prompts[current_step];
++                        let mut pose_ready = false;
+ 
+                         let (status, result_opt) = {
+                             let mut recognizer = recognizer_rgb_arc.blocking_lock();
+-                            match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
++                            let wanted = |yaw: f32, pitch: f32| {
++                                let is_stable = pose_stability.update(prompt, yaw, pitch);
++                                pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
++                                pose_ready
++                            };
++                            match process_frame_when(&mut checker, &mut recognizer, &frame, false, wanted) {
+                                 Ok(res) => res,
+                                 Err(error) => {
+                                     let message = format!("RGB inference failed: {error:#}");
+@@ -626,16 +634,8 @@
+ 
+                         let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
+ 
+-                        if status == CaptureStatus::Usable && let Some(data) = result_opt {
+-                            let is_stable = pose_stability.update(prompt, data.yaw, data.pitch);
+-                            let pose_matches = enrollment_pose_matches(
+-                                prompt,
+-                                data.yaw,
+-                                data.pitch,
+-                                pose_baseline,
+-                            );
+-
+-                            if is_stable && pose_matches {
++                        if status == CaptureStatus::Usable {
++                            if let Some(data) = result_opt.filter(|_| pose_ready) {
+                                 if prompt == EnrollPrompt::LookStraight {
+                                     pose_baseline = Some((data.yaw, data.pitch));
+                                 }
+@@ -749,8 +749,9 @@
+                                     }
+                                 }
+ 
++                                // Surface Overdrive: the preview stays on the front camera while the infrared one takes its
++                                // single frame (it used to flash infrared at every captured pose).
+                                 let frame = checker.orient(frame);
+-                                preview.offer(&frame);
+ 
+                                 let (status, result_opt) = {
+                                     let mut recognizer = recognizer_ir_arc.blocking_lock();
+@@ -842,10 +843,16 @@
+                         preview.offer(&frame);
+ 
+                         let prompt = prompts[current_step];
++                        let mut pose_ready = false;
+ 
+                         let (status, result_opt) = {
+                             let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                            match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
++                            let wanted = |yaw: f32, pitch: f32| {
++                                let is_stable = pose_stability.update(prompt, yaw, pitch);
++                                pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
++                                pose_ready
++                            };
++                            match process_frame_when(&mut checker, &mut recognizer, &frame, false, wanted) {
+                                 Ok(res) => res,
+                                 Err(error) => {
+                                     let message = format!("IR inference failed: {error:#}");
+@@ -858,16 +865,8 @@
+ 
+                         let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
+ 
+-                        if status == CaptureStatus::Usable && let Some(data) = result_opt {
+-                            let is_stable = pose_stability.update(prompt, data.yaw, data.pitch);
+-                            let pose_matches = enrollment_pose_matches(
+-                                prompt,
+-                                data.yaw,
+-                                data.pitch,
+-                                pose_baseline,
+-                            );
+-
+-                            if is_stable && pose_matches {
++                        if status == CaptureStatus::Usable {
++                            if let Some(data) = result_opt.filter(|_| pose_ready) {
+                                 if prompt == EnrollPrompt::LookStraight {
+                                     pose_baseline = Some((data.yaw, data.pitch));
+                                 }
+--- a/crates/gaze-vision/src/camera/source.rs
++++ b/crates/gaze-vision/src/camera/source.rs
+@@ -817,7 +817,10 @@
+ 
+ pub(super) fn libcamera_source_element(camera_name: &str) -> String {
+     let escaped = camera_name.replace('\\', "\\\\").replace('"', "\\\"");
+-    format!("libcamerasrc camera-name=\"{escaped}\"")
++    // Surface Overdrive: the Surface Go's front camera comes out of libcamera already mirrored, while Gaze
++    // mirrors every frame itself (it expects a webcam's unmirrored picture): without this flip the preview is
++    // not a mirror and "turn left" asks for the right.
++    format!("libcamerasrc camera-name=\"{escaped}\" ! videoflip video-direction=horiz")
+ }
+ 
+ /// Prefix that names a libcamera camera directly, e.g. `libcamera:\_SB_.PC00.LNK0` for an Intel
