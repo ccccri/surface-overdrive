@@ -13,6 +13,11 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 - Enrollment shows a drawn face that turns the way you should turn (with an arrow), instead of the infrared picture; the switch "Show the camera" brings
   the picture back. The window is as wide as the screen allows with the picture area filling it. The capture no longer freezes enrollment: the large model
   works on another thread while the camera keeps going. Built and unit-tested, **not yet tried** on the Surface (test install /var/tmp/so-deploy5).
+  Tried on the Surface: the dialog still scrolled and the drawn face looked poor (owner).
+- Enrollment guide, second version: a plain 3D head (a mannequin's) turns the way you should turn, inside a ring of ticks that fills as the poses are
+  captured; it turns green on each capture. The dialog fits the tablet's screen (picture area 0.44 of the window high). The infrared LED is brighter
+  (292 mA instead of 195), and the white light by the front camera now also shows when the infrared camera works. **Not yet tried** on the Surface
+  (test install /var/tmp/so-deploy6); the head was checked on renders made on the PC.
 
 ## 2026-12-07
 

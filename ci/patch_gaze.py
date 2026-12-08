@@ -148,10 +148,8 @@ KCM_REPLACE = (
     ("ui/main.qml",
      """        preferredWidth: Kirigami.Units.gridUnit * 22
 """,
-     """        // %s: as wide as the screen allows while the 4:3 picture below still fits its height (it was 22 units wide)
-        preferredWidth: Math.min(Kirigami.Units.gridUnit * 60,
-                                 (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2,
-                                 (parent ? parent.height : 800) * 0.66 * 4 / 3 + Kirigami.Units.gridUnit * 2)
+     """        // %s: wide (it was 22 units); the height is what limits it on the tablet's screen (1242x828 at 145%%)
+        preferredWidth: Math.min(Kirigami.Units.gridUnit * 50, (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2)
 """ % KCM_MARK),
     ("ui/main.qml",
      """            Rectangle {
@@ -176,116 +174,36 @@ KCM_REPLACE = (
             }
 """,
      """            Rectangle {
-                // %s: the cameras' shape (4:3) across the whole dialog. By default a drawn face shows which way to turn,
-                // like a mirror; the infrared picture only with "Show the camera" (owner, 2026-12-08)
+                // %s: across the whole dialog, 0.44 of the window high (0.66 made the dialog scroll on the tablet). By default
+                // a head turns the way to turn (FaceGuide3D.qml); the infrared picture only with "Show the camera" (owner,
+                // 2026-12-08), or when the guide cannot load
+                readonly property bool cameraShown: showCamera.checked || guideLoader.status === Loader.Error
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.round(width * 3 / 4)
+                Layout.preferredHeight: Math.round(Math.max(Kirigami.Units.gridUnit * 10,
+                                                            (enrollDialog.parent ? enrollDialog.parent.height : 750) * 0.44))
                 visible: enrollDialog.started
-                color: showCamera.checked ? "black" : Kirigami.Theme.alternateBackgroundColor
+                color: cameraShown ? "black" : "transparent"
                 radius: Kirigami.Units.cornerRadius
                 clip: true
 
                 Image {
                     id: previewImage
                     anchors.fill: parent
-                    source: showCamera.checked ? kcm.preview : ""
+                    source: parent.cameraShown ? kcm.preview : ""
                     fillMode: Image.PreserveAspectFit
                     cache: false
-                    visible: showCamera.checked && kcm.preview.length > 0
+                    visible: parent.cameraShown && kcm.preview.length > 0
                 }
                 QQC2.BusyIndicator {
                     anchors.centerIn: parent
-                    running: showCamera.checked && kcm.enrollState === "running" && kcm.preview.length === 0
+                    running: parent.cameraShown && kcm.enrollState === "running" && kcm.preview.length === 0
                 }
-
-                Item {
-                    id: faceGuide
-                    visible: !showCamera.checked
-                    anchors.centerIn: parent
-                    height: parent.height * 0.72
-                    width: height * 0.78
-                    readonly property string pose: kcm.enrollPromptId
-                    readonly property bool done: pose === "captured" || kcm.enrollState === "done"
-                    readonly property color ink: done ? Kirigami.Theme.positiveTextColor : Kirigami.Theme.textColor
-                    // -1..1: where the face looks, as seen in a mirror (look-left moves the features to the left)
-                    property real turnX: pose === "look-left" ? -1 : pose === "look-right" ? 1 : 0
-                    property real turnY: pose === "look-up" ? -1 : pose === "look-down" ? 1 : 0
-                    Behavior on turnX { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
-                    Behavior on turnY { NumberAnimation { duration: 450; easing.type: Easing.InOutQuad } }
-
-                    Rectangle {
-                        anchors.fill: parent
-                        radius: width / 2
-                        color: "transparent"
-                        border.width: Math.max(3, Math.round(faceGuide.width / 60))
-                        border.color: faceGuide.ink
-                        Behavior on border.color { ColorAnimation { duration: 250 } }
-                    }
-                    Item {
-                        anchors.fill: parent
-                        transform: Translate {
-                            x: faceGuide.turnX * faceGuide.width * 0.2
-                            y: faceGuide.turnY * faceGuide.height * 0.13
-                        }
-                        Repeater {
-                            model: [0.3, 0.7]
-                            Rectangle {
-                                required property real modelData
-                                width: faceGuide.width * 0.13
-                                height: width * (1 - 0.35 * Math.abs(faceGuide.turnY))
-                                radius: width / 2
-                                x: faceGuide.width * modelData - width / 2
-                                y: faceGuide.height * 0.4 - height / 2
-                                color: faceGuide.ink
-                            }
-                        }
-                        Rectangle {
-                            width: faceGuide.width * 0.07
-                            height: faceGuide.height * 0.16
-                            radius: width / 2
-                            x: faceGuide.width / 2 - width / 2 + faceGuide.turnX * faceGuide.width * 0.06
-                            y: faceGuide.height * 0.47 + faceGuide.turnY * faceGuide.height * 0.03
-                            color: faceGuide.ink
-                            opacity: 0.6
-                        }
-                        Rectangle {
-                            width: faceGuide.width * (0.34 - 0.08 * Math.abs(faceGuide.turnX))
-                            height: Math.max(3, faceGuide.height * 0.035)
-                            radius: height / 2
-                            x: faceGuide.width / 2 - width / 2
-                            y: faceGuide.height * 0.74
-                            color: faceGuide.ink
-                        }
-                    }
-                    Kirigami.Icon {
-                        id: turnArrow
-                        readonly property bool sideways: faceGuide.pose === "look-left" || faceGuide.pose === "look-right"
-                        visible: faceGuide.pose.startsWith("look-") && faceGuide.pose !== "look-straight"
-                        source: faceGuide.pose === "look-left" ? "go-previous-symbolic" : faceGuide.pose === "look-right" ? "go-next-symbolic"
-                              : faceGuide.pose === "look-up" ? "go-up-symbolic" : "go-down-symbolic"
-                        color: Kirigami.Theme.highlightColor
-                        implicitWidth: Kirigami.Units.iconSizes.huge
-                        implicitHeight: Kirigami.Units.iconSizes.huge
-                        x: sideways ? (faceGuide.pose === "look-left" ? -width - Kirigami.Units.gridUnit : faceGuide.width + Kirigami.Units.gridUnit)
-                                    : (faceGuide.width - width) / 2
-                        y: sideways ? (faceGuide.height - height) / 2
-                                    : (faceGuide.pose === "look-up" ? -height * 0.75 : faceGuide.height - height * 0.25)
-                        SequentialAnimation on opacity {
-                            loops: Animation.Infinite
-                            running: turnArrow.visible
-                            NumberAnimation { from: 1; to: 0.3; duration: 700 }
-                            NumberAnimation { from: 0.3; to: 1; duration: 700 }
-                        }
-                    }
-                    Kirigami.Icon {
-                        anchors.centerIn: parent
-                        visible: faceGuide.done
-                        source: "emblem-ok-symbolic"
-                        color: Kirigami.Theme.positiveTextColor
-                        implicitWidth: Kirigami.Units.iconSizes.enormous
-                        implicitHeight: Kirigami.Units.iconSizes.enormous
-                        opacity: 0.85
-                    }
+                Loader {
+                    id: guideLoader
+                    anchors.fill: parent
+                    active: enrollDialog.started && !showCamera.checked
+                    visible: status === Loader.Ready
+                    source: "FaceGuide3D.qml"
                 }
             }
 """ % KCM_MARK),
@@ -305,6 +223,11 @@ KCM_REPLACE = (
         }
 """ % KCM_MARK),
 )
+
+
+# new files for integrations/kde/kcm (kcmutils_add_qml_kcm takes every file in ui/)
+KCM_NEW = ("ui/FaceGuide3D.qml",)
+KCM_NEW_DIR = Path(__file__).resolve().parent / "gaze"
 
 
 def patch_kcm(texts):
@@ -341,6 +264,8 @@ def main(argv):
             names = {name for name, _, _ in KCM + KCM_REPLACE}
             for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
                 (path / name).write_text(text)
+            for name in KCM_NEW:
+                (path / name).write_text((KCM_NEW_DIR / Path(name).name).read_text())
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1

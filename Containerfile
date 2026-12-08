@@ -149,6 +149,7 @@ RUN mkdir -p /out/usr/lib64/ladspa \
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS gaze
 COPY ci/build_gaze.sh ci/patch_gaze.py ci/gundulabs.repo ci/gundulabs-repo.asc /src/ci/
 COPY patches/gaze/ /src/patches/gaze/
+COPY ci/gaze/ /src/ci/gaze/
 RUN /src/ci/build_gaze.sh /out
 
 # ---- Gaze's page in System Settings with the switch of face unlock (ci/patch_gaze.py kcm), built against this Plasma
@@ -331,7 +332,7 @@ COPY ci/gundulabs.repo ci/gundulabs-repo.asc src/overdrive/face.py /tmp/gaze/
 RUN set -eux; \
     cp /tmp/gaze/gundulabs-repo.asc /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; cp /tmp/gaze/gundulabs.repo /etc/yum.repos.d/; \
     v=$(cat /tmp/gaze/version); \
-    dnf5 -y install --setopt=install_weak_deps=False "gaze-$v" "gaze-kde-$v" onnxruntime; \
+    dnf5 -y install --setopt=install_weak_deps=False "gaze-$v" "gaze-kde-$v" onnxruntime qt6-qtquick3d; \
     rm /etc/yum.repos.d/gundulabs.repo /etc/pki/rpm-gpg/RPM-GPG-KEY-gundulabs; \
     install -m 0755 /tmp/gaze/gazed /usr/bin/gazed; install -m 0755 /tmp/gaze/gaze /usr/bin/gaze; \
     kcm=/usr/lib64/qt6/plugins/plasma/kcms/systemsettings/kcm_gaze.so; test -f "$kcm"; install -m 0755 /tmp/gaze/kcm_gaze.so "$kcm"; \

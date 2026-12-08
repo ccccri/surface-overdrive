@@ -70,16 +70,22 @@ class KcmPatchTest(unittest.TestCase):
         qml = out["ui/main.qml"]
         self.assertLess(qml.index("refreshSurfaceFace()"), qml.index('title: i18n("Enrolled Faces")'))
         self.assertLess(qml.index("header: ColumnLayout"), qml.index("kcm.setSurfaceFace(checked)"))
-        self.assertIn("Math.round(width * 3 / 4)", qml)                    # the frame in the cameras' shape, full width
-        self.assertIn("gridUnit * 60", qml)                                 # a large dialog
-        self.assertIn('source: showCamera.checked ? kcm.preview : ""', qml)  # no infrared picture unless asked for
-        self.assertIn("kcm.enrollPromptId", qml)                            # the drawn face follows the prompt
+        self.assertIn("gridUnit * 50", qml)                                 # a wide dialog
+        self.assertIn("* 0.44))", qml)                                      # that fits the tablet's screen without scrolling
+        self.assertIn('source: parent.cameraShown ? kcm.preview : ""', qml)  # no infrared picture unless asked for
+        self.assertIn('source: "FaceGuide3D.qml"', qml)                     # the head instead
         self.assertLess(qml.index("id: showCamera"), qml.index("Item { Layout.fillWidth: true }"))  # left of the buttons
         self.assertIn("m_promptId = id;", out["gazekcm.cpp"])
         self.assertIn("READ enrollPromptId", out["gazekcm.h"])
         self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
         self.assertNotIn("gridUnit * 14", qml)
         self.assertEqual(patch_gaze.patch_kcm(out), out)
+
+    def test_guide_file_shipped(self):
+        for name in patch_gaze.KCM_NEW:
+            text = (patch_gaze.KCM_NEW_DIR / Path(name).name).read_text()
+            self.assertIn("import QtQuick3D", text)
+            self.assertIn("kcm.enrollPromptId", text)
 
     def test_changed_upstream_stops(self):
         texts = dict(self.TEXTS, **{"gazekcm.cpp": "#include <QFile>\n"})

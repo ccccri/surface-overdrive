@@ -207,6 +207,16 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   steps, WLEDCTL 0x36). The IR LED is on it: see below.
 - From the desktop app's container: `distrobox-host-exec ssh surface ...`.
 
+### Enrollment guide and camera lights (2026-12-08)
+
+- The tablet's screen in Plasma: 1242x828 logical (1800x1200 at 145%). A dialog taller than about 0.9 of that scrolls.
+- The white light by the front camera is `/sys/class/leds/INT33BE_00::privacy_led` (on INT3472:02); the kernel lights it while the front camera streams.
+  The IR bridge writes it while the IR camera streams (only turns off what it lit). Whether the kernel lets sysfs write it is checked by so-deploy6.
+- Qt Quick 3D (qt6-qtquick3d) is in the base image and now installed by name. The head (`ci/gaze/FaceGuide3D.qml`) can be rendered on the PC:
+  fedora:45 container with qt6-qtquick3d, qt6-qtdeclarative-devel (the `qml` tool), kf6-kirigami, mesa-dri-drivers, Xvfb; `LIBGL_ALWAYS_SOFTWARE=1
+  xvfb-run qml harness.qml`, with `grabToImage`. Change the pose only in the grab's callback, or each picture shows the next pose. Signs found that way:
+  negative yaw = face to the screen's left, negative pitch = face up.
+
 ### The infrared LED, found and working (2026-12-07, tried on the tablet)
 
 - It is the LED of **channel 2** of the TPS68470 flash driver (address 0x4d on the bus of `i2c-INT3472:05`, REVID reg 0xff = 0x21), triggered by

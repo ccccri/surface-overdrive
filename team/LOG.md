@@ -20,6 +20,20 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-08 — claude — 3D head guide, dialog fitted, brighter IR LED, white light with IR (T-23)
+**Request:** the owner (so-deploy5): dialog still scrolls; drawn face ugly (copy Face ID's, or a KDE icon, or better a 3D dummy head); IR LED still
+dimmer than Windows; the front camera's white light should light when the IR camera works.
+**Done:** `ci/gaze/FaceGuide3D.qml` (new, shipped by `patch_gaze.py kcm` as ui/FaceGuide3D.qml via KCM_NEW): Qt Quick 3D head from primitive spheres,
+eased yaw/pitch per prompt, ring of 60 ticks filled by progress, pulsing arrow beside the ring, green on capture. Not Apple's artwork (not copied).
+Dialog: 50 units max width, stage 0.44 of the window high, Loader for the guide; camera shown if the switch is on or the guide fails to load.
+Containerfile: copies ci/gaze/, installs qt6-qtquick3d by name. `ir/overdrive_irbridge.c`: LED_CURRENT 6 -> 9 (292 mA), privacy LED on after STREAMON,
+off at stop if lit here. Tests extended. Bundle /var/tmp/so-deploy6 (KCM + bridge; tests the sysfs write of the white light).
+**Verified:** unit tests; KCM and bridge built in fedora:45 (gcc -Werror, qmllint: style warnings only); the head rendered offscreen on the PC in the five poses,
+directions checked on the renders. Not tried on the tablet. Screen size read on the tablet (kscreen-doctor): 1242x828.
+**Not done / open:** whether the kernel allows writing the privacy LED (if not: a kernel-side change); whether 292 mA is enough and safe (LED rating unknown);
+GPU experiment; same-day CI versions.
+**Next:** the owner runs `distrobox-host-exec ssh -t surface 'sudo bash /var/tmp/so-deploy6/deploy.sh'`, watches the white light, reopens System Settings, enrolls.
+
 ## 2026-12-08 — claude — Enrollment: drawn face guide, wider dialog, capture without freeze (T-23)
 **Request:** the owner (so-deploy4 much better): the 4:3 picture should fill the dialog's width and be larger; the capture lags for a moment; they do not
 want to see themselves in infrared (a 3D face that tilts as the user should, or whatever Windows Hello does).

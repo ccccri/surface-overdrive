@@ -57,7 +57,11 @@
 #define SENSOR_ADDR 0x60
 #define PMIC_ADDR 0x4d
 #define PMIC_REVID 0x21
-#define LED_CURRENT 6        /* 195 mA, in 32.5 mA steps */
+/* the white light by the front camera: the kernel lights it while the front camera streams; this program while the infrared
+ * one does, so that every camera use shows (owner, 2026-12-08). The two cameras never stream together. */
+#define PRIVACY_LED "/sys/class/leds/INT33BE_00::privacy_led/brightness"
+#define LED_CURRENT 9        /* 292 mA, in 32.5 mA steps; 6 (195 mA) looked dimmer than under Windows (owner, 2026-12-08). The
+                                LED's own rating is not known: raise in small steps only */
 #define PULSE_LINES 0x0118
 #define BUFFERS 4
 #define SINK_BUFFERS 2       /* must match max_buffers of the module (overdrive-irbridge.service) */
@@ -160,6 +164,21 @@ static void led_off(void)
     pmic_write(fd, 0x35, 0); /* WLEDC2 */
     pmic_write(fd, 0x2f, 0); /* WLEDMAXF */
     close(fd);
+}
+
+/* 0 when written; the kernel refuses (EBUSY) if the front camera's driver has taken the LED's sysfs away */
+static int privacy_led(int on)
+{
+    static int warned;
+    int fd = open(PRIVACY_LED, O_WRONLY | O_CLOEXEC);
+    int ok = fd >= 0 && write(fd, on ? "1" : "0", 1) == 1;
+    if (!ok && !warned) {
+        warned = 1;
+        sys_say("cannot switch the white camera light");
+    }
+    if (fd >= 0)
+        close(fd);
+    return ok ? 0 : -1;
 }
 
 static int led_on(void)
@@ -309,7 +328,7 @@ static void set_exposure(int fd, int exposure, int gain)
 
 struct camera {
     struct graph graph;
-    int video, sensor, exposure, gain, dark, led_failed;
+    int video, sensor, exposure, gain, dark, led_failed, privacy;
     unsigned frames;
     void *map[BUFFERS];
     size_t length[BUFFERS];
@@ -319,6 +338,9 @@ static void camera_stop(struct camera *c)
 {
     enum v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
     led_off();
+    if (c->privacy) /* only if lit here: after a failed start the front camera may be the one using it */
+        privacy_led(0);
+    c->privacy = 0;
     if (c->video >= 0) {
         xioctl(c->video, VIDIOC_STREAMOFF, &type);
         for (int i = 0; i < BUFFERS; i++) {
@@ -396,6 +418,7 @@ static int camera_start(struct camera *c)
         sys_say("cannot start the camera");
         goto fail;
     }
+    c->privacy = privacy_led(1) == 0;
     /* the LED comes after a frame without it (camera_frame), and after STREAMON: the sensor driver loads its register
      * table there */
     return 0;

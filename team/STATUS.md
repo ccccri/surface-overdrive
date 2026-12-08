@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock (T-23) is first.** Image 45.20261207.0 (21:06 build) on the tablet works: enrollment and test recognize the owner. Open (2026-12-08): the large recognizer is too slow on the Pentium, the two cameras cannot stream together (KNOWLEDGE), infrared only with the large recognizer chosen (D-033), test bundle /var/tmp/so-deploy5 (drawn face guide instead of the IR picture, no capture freeze); GPU experiment and LED current next. Then Bazaar (T-28).
+**Face unlock (T-23) is first.** Image 45.20261207.0 (21:06 build) on the tablet works: enrollment and test recognize the owner. Open (2026-12-08): the large recognizer is too slow on the Pentium, the two cameras cannot stream together (KNOWLEDGE), infrared only with the large recognizer chosen (D-033), test bundle /var/tmp/so-deploy6 (3D head guide, brighter LED 292 mA, white light with IR); GPU experiment and LED current next. Then Bazaar (T-28).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
