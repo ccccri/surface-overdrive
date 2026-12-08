@@ -83,9 +83,11 @@ class KcmPatchTest(unittest.TestCase):
 
     def test_guide_file_shipped(self):
         for name in patch_gaze.KCM_NEW:
-            text = (patch_gaze.KCM_NEW_DIR / Path(name).name).read_text()
-            self.assertIn("import QtQuick3D", text)
-            self.assertIn("kcm.enrollPromptId", text)
+            self.assertTrue((patch_gaze.KCM_NEW_DIR / Path(name).relative_to("ui")).is_file(), name)
+        text = (patch_gaze.KCM_NEW_DIR / "FaceGuide3D.qml").read_text()
+        self.assertIn("import QtQuick3D", text)
+        self.assertIn("kcm.enrollPromptId", text)
+        self.assertIn('source: "meshes/head.mesh"', text)
 
     def test_changed_upstream_stops(self):
         texts = dict(self.TEXTS, **{"gazekcm.cpp": "#include <QFile>\n"})

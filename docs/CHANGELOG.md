@@ -18,6 +18,8 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
   captured; it turns green on each capture. The dialog fits the tablet's screen (picture area 0.44 of the window high). The infrared LED is brighter
   (292 mA instead of 195), and the white light by the front camera now also shows when the infrared camera works. **Not yet tried** on the Surface
   (test install /var/tmp/so-deploy6); the head was checked on renders made on the PC.
+- The head built from spheres was rejected by the owner (not installed). Now the guide shows a real mannequin bust (a free CC0 model, smoothed) inside a
+  disc, like a profile picture, turning the way you should turn. Checked on renders on the PC, **not yet tried** on the Surface (/var/tmp/so-deploy7).
 
 ## 2026-12-07
 

@@ -226,7 +226,7 @@ KCM_REPLACE = (
 
 
 # new files for integrations/kde/kcm (kcmutils_add_qml_kcm takes every file in ui/)
-KCM_NEW = ("ui/FaceGuide3D.qml",)
+KCM_NEW = ("ui/FaceGuide3D.qml", "ui/meshes/head.mesh")
 KCM_NEW_DIR = Path(__file__).resolve().parent / "gaze"
 
 
@@ -265,7 +265,8 @@ def main(argv):
             for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
                 (path / name).write_text(text)
             for name in KCM_NEW:
-                (path / name).write_text((KCM_NEW_DIR / Path(name).name).read_text())
+                (path / name).parent.mkdir(parents=True, exist_ok=True)
+                (path / name).write_bytes((KCM_NEW_DIR / Path(name).relative_to("ui")).read_bytes())
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1

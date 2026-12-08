@@ -1,10 +1,11 @@
 // Surface Overdrive (ci/patch_gaze.py kcm): the enrollment guide. A plain head turns the way the user should turn, seen as
 // in a mirror, with a ring that fills as poses are captured. It replaces the infrared picture, which the owner found
-// unpleasant to look at (2026-12-08). Built from Qt Quick 3D's primitive shapes: no model file, nothing to license.
+// unpleasant to look at (2026-12-08). The bust is a CC0 model (see below).
 // SPDX-License-Identifier: GPL-3.0-or-later
 
 import QtQuick
 import QtQuick3D
+import QtQuick.Effects
 import org.kde.kirigami as Kirigami
 
 Item {
@@ -48,44 +49,62 @@ Item {
         }
     }
 
-    View3D {
-        id: view
+    // the bust inside a disc, like a profile picture: the disc's edge cuts the shoulders
+    Item {
+        id: disc
         anchors.centerIn: parent
-        width: ring.width * 0.86
+        width: ring.width * 0.84
         height: width
-        environment: SceneEnvironment {
-            backgroundMode: SceneEnvironment.Transparent
-            antialiasingMode: SceneEnvironment.MSAA
-            antialiasingQuality: SceneEnvironment.High
+
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: Kirigami.Theme.alternateBackgroundColor
         }
+        Rectangle {
+            id: discMask
+            anchors.fill: parent
+            radius: width / 2
+            visible: false
+            layer.enabled: true
+        }
+        View3D {
+            id: view
+            anchors.fill: parent
+            layer.enabled: true
+            layer.effect: MultiEffect {
+                maskEnabled: true
+                maskSource: discMask
+                maskThresholdMin: 0.5
+                maskSpreadAtMin: 1.0
+            }
+            environment: SceneEnvironment {
+                backgroundMode: SceneEnvironment.Transparent
+                antialiasingMode: SceneEnvironment.MSAA
+                antialiasingQuality: SceneEnvironment.High
+            }
 
-        PerspectiveCamera { position: Qt.vector3d(0, -10, 205); clipNear: 10; clipFar: 1000 }
-        DirectionalLight { eulerRotation: Qt.vector3d(-30, -25, 0); brightness: 1.1 }
-        DirectionalLight { eulerRotation: Qt.vector3d(10, 40, 0); brightness: 0.35 }
-        DirectionalLight { eulerRotation: Qt.vector3d(0, 180, 0); brightness: 0.2 }   // rim from behind
+            PerspectiveCamera { position: Qt.vector3d(0, 0, 122); clipNear: 10; clipFar: 1000 }
+            DirectionalLight { eulerRotation: Qt.vector3d(-30, -25, 0); brightness: 1.1 }
+            DirectionalLight { eulerRotation: Qt.vector3d(10, 40, 0); brightness: 0.35 }
+            DirectionalLight { eulerRotation: Qt.vector3d(0, 180, 0); brightness: 0.2 }   // rim from behind
 
-        Node {
-            id: head
-            y: 10
-            eulerRotation.x: guide.pitch
-            eulerRotation.y: guide.yaw
-            Behavior on eulerRotation.x { NumberAnimation { duration: 650; easing.type: Easing.InOutCubic } }
-            Behavior on eulerRotation.y { NumberAnimation { duration: 650; easing.type: Easing.InOutCubic } }
+            Node {
+                id: head
+                eulerRotation.x: guide.pitch
+                eulerRotation.y: guide.yaw
+                Behavior on eulerRotation.x { NumberAnimation { duration: 650; easing.type: Easing.InOutCubic } }
+                Behavior on eulerRotation.y { NumberAnimation { duration: 650; easing.type: Easing.InOutCubic } }
 
-            PrincipledMaterial { id: skinMat; baseColor: guide.skin; roughness: 0.55; metalness: 0 }
-            PrincipledMaterial { id: eyeMat; baseColor: Qt.darker(guide.skin, 1.9); roughness: 0.35 }
-
-            // a mannequin's head, sized so that every feature stands out of the skull (radii: 43, 52.5, 47.5)
-            Model { source: "#Sphere"; scale: Qt.vector3d(0.86, 1.05, 0.95); materials: skinMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(0, -30, 6); scale: Qt.vector3d(0.7, 0.66, 0.78); materials: skinMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(0, -6, 45); scale: Qt.vector3d(0.1, 0.2, 0.16); materials: skinMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(-16, 8, 43); scale: Qt.vector3d(0.1, 0.06, 0.06); materials: eyeMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(16, 8, 43); scale: Qt.vector3d(0.1, 0.06, 0.06); materials: eyeMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(0, -27, 44); scale: Qt.vector3d(0.18, 0.03, 0.05); materials: eyeMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(-42, 0, 0); scale: Qt.vector3d(0.08, 0.2, 0.14); materials: skinMat }
-            Model { source: "#Sphere"; position: Qt.vector3d(42, 0, 0); scale: Qt.vector3d(0.08, 0.2, 0.14); materials: skinMat }
-            // neck
-            Model { source: "#Cylinder"; position: Qt.vector3d(0, -78, -4); scale: Qt.vector3d(0.38, 0.45, 0.38); materials: skinMat }
+                // a mannequin's bust: "2 Human Head Basemeshes" by pistachio (OpenGameArt, CC0), smoothed by
+                // tools/dev/head_mesh.py and converted by balsam; 100 units high, centred, lowered so that the head
+                // is in the middle of the disc and turns about its own centre
+                Model {
+                    y: -23
+                    source: "meshes/head.mesh"
+                    materials: PrincipledMaterial { baseColor: guide.skin; roughness: 0.5; metalness: 0 }
+                }
+            }
         }
     }
 

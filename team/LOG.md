@@ -20,6 +20,18 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-08 — claude — Enrollment guide: CC0 mannequin bust instead of primitive shapes (T-23)
+**Request:** the owner did not install so-deploy6: the sphere head looked terrible. Find a decent mannequin head online (else draw a 2D Face ID-like face);
+for now only the 3D model.
+**Done:** with the owner's yes, downloaded `human_head_basemesh_male.obj` (33 KB, "2 Human Head Basemeshes" by pistachio, OpenGameArt, CC0; the female one was
+not wanted). `tools/dev/head_mesh.py`: weld, Catmull-Clark x2 (border crease), centre/scale to 100 units, smooth normals; balsam (qt6-qtquick3d-devel, needs
+`QT_QPA_PLATFORM=offscreen`) made `ci/gaze/meshes/head.mesh` (303 KB, committed). `FaceGuide3D.qml`: the bust in a disc masked with MultiEffect (layer.effect on
+the View3D; a hidden View3D as MultiEffect source renders nothing), camera z 122, bust y -23. Cutting the bust at the neck was tried and dropped (ragged throat).
+`patch_gaze.py` ships the mesh (binary copy, ui/meshes/, embedded by kcmutils' GLOB_RECURSE). Test updated. Bundle /var/tmp/so-deploy7 (KCM only).
+**Verified:** unit tests; KCM built (mesh in the qrc); renders on the PC in all poses. Not tried on the tablet.
+**Not done / open:** so-deploy6's bridge (LED 292 mA, white light) still untested by the owner; a 2D Face ID-like fallback not made (owner: only the model now).
+**Next:** the owner runs `distrobox-host-exec ssh -t surface 'sudo bash /var/tmp/so-deploy7/deploy.sh'` and opens enrollment.
+
 ## 2026-12-08 — claude — 3D head guide, dialog fitted, brighter IR LED, white light with IR (T-23)
 **Request:** the owner (so-deploy5): dialog still scrolls; drawn face ugly (copy Face ID's, or a KDE icon, or better a 3D dummy head); IR LED still
 dimmer than Windows; the front camera's white light should light when the IR camera works.
