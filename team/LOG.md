@@ -20,6 +20,19 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-08 — claude — Face unlock: model speed, camera limits, enrollment dialog fitted (T-23)
+**Request:** the owner tried enrollment and the test: slow with "maximum", preview flashing IR, left/right reversed, black bars, dialog content dragged
+about; LED weaker than on Windows; wants maximum models, the two cameras in parallel, the GPU tried; offered to reinstall Windows for reverse engineering.
+**Done:** benchmark of all model pairs on the tablet (KNOWLEDGE); test gazed build (in ~/Claude/so-build/gaze/src, not in the repo yet: recognizer only on the
+wanted pose, no IR preview in dual mode, no black preview frames, front camera flipped) installed by the owner in the overlay; parallel capture tried and found
+impossible as things are (KNOWLEDGE); `ci/patch_gaze.py kcm` now also fits the enrollment dialog (crop instead of bars, height capped, no drag/bounce), test
+extended; KCM rebuilt and copied to /var/tmp/so-deploy3 on the tablet.
+**Verified:** unit tests; patcher run on a clean v0.6.1 tree and the KCM built in fedora:45. Tried on the tablet: benchmark, enrollment and tests (owner), the
+parallel-camera test (by the agent). Not tried: the fitted dialog.
+**Not done / open:** decision IR-only vs RGB+IR (owner); GPU (OpenVINO) experiment; LED current (195 mA now, chip allows 1 A, LED rating unknown);
+the gazed source changes are to become patches in the repo once the owner keeps them. A bug of the agent's helper script emptied Gaze's config once; restored.
+**Next:** the owner runs `sudo bash /var/tmp/so-deploy3/deploy.sh` and answers the IR-only question.
+
 ## 2026-12-07 — claude — How to give commands for the tablet
 **Request:** the owner: give tablet commands ready to paste on the PC over ssh (typing on the tablet is slow); IR preview laggy (<1 fps) during enrollment.
 **Done:** `team/CONTEXT.md` and `team/USER_STEPS.md` say so. Read on the tablet: the test bundle is not installed yet (config still level maximum, rgb empty,

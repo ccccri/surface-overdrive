@@ -258,3 +258,15 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
 - `gaze test` refuses over ssh ("SSH session detected"); `systemd-run --user --pipe --wait gaze test` from the ssh login runs in the user's manager.
 - The IR camera for apps: `/dev/video43` "Surface IR Camera" (GREY 640x480). WirePlumber's camera instance runs the V4L2 monitor too (`hardware.video-capture`
   wants `monitor.v4l2` and `monitor.libcamera`); `93-surface-overdrive-ir-camera.conf` names its node `overdrive_ir_camera`.
+- **Speed of Gaze's models on the Pentium 4415Y** (`gaze doctor --benchmark` has a 30 s limit and times out with "maximum"; measured 2026-12-08 with
+  `busctl --timeout=600 call com.gundulabs.Gaze /com/gundulabs/Gaze com.gundulabs.Gaze Benchmark` as root): detector det_10g 293 ms, det_500m 23 ms;
+  recognizer w600k_r50 649 ms, w600k_mbf 51 ms; MiniFASNet 10 ms; IR liveness (FLIR) 19 ms. The large recognizer is the cost.
+- **The two cameras cannot stream together (2026-12-08, tried):** with the IR bridge streaming, libcamera's IPU3 handler fails at camera enumeration
+  (`Failed to setup link 'ov7251 3-0060'[0] -> 'ipu3-csi2 2'[0]: Device or resource busy`: it disables every CIO2 link) and lists no camera at all. With the
+  front camera streaming, starting the IR sensor gives `CSI-2 receiver port 2: DPHY synchronization error` and neither stream delivers frames (both sensors
+  hang off the same TPS68470: suspected shared clock or power). So Gaze must use `parallel_capture = "never"`: each enrollment step and each unlock switches
+  cameras (IR open ~0.3 s, RGB reopen ~0.4 s plus dark AE frames).
+- The front camera's picture comes out of libcamera already mirrored, the IR bridge's not: Gaze mirrors both, so its RGB pose prompts were reversed
+  ("turn left" needed the right). A `videoflip video-direction=horiz` after `libcamerasrc` fixes it (test build of gazed, 2026-12-08).
+- Never write a file with `open(p, "w").write(f(open(p).read()))`: the "w" truncates before the read. It emptied /etc/gaze/config.toml once (2026-12-08).
+

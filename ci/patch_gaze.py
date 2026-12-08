@@ -126,6 +126,45 @@ void GazeKcm::setSurfaceFace(bool on)
 )
 
 
+# (file, text, replacement): the enrollment dialog fitted to the tablet (owner, 2026-12-08: black bars around the preview, the
+# content could be dragged about and "Done" swung sideways)
+KCM_REPLACE = (
+    ("ui/main.qml",
+     """                Layout.preferredHeight: Kirigami.Units.gridUnit * 14
+                visible: enrollDialog.started
+                color: "black"
+""",
+     """                // %s: the picture fills the frame (no black bars) and the frame is never so tall that the
+                // dialog must scroll on the tablet's screen
+                Layout.preferredHeight: Math.round(Math.min(width * 9 / 16, (enrollDialog.parent ? enrollDialog.parent.height : 720) * 0.4))
+                visible: enrollDialog.started
+                color: "black"
+""" % KCM_MARK),
+    ("ui/main.qml",
+     """                    fillMode: Image.PreserveAspectFit
+                    cache: false
+""",
+     """                    fillMode: Image.PreserveAspectCrop
+                    cache: false
+"""),
+    ("ui/main.qml",
+     """        onClosed: kcm.stopEnroll()
+""",
+     """        onClosed: kcm.stopEnroll()
+        // %s: on a touch screen the dialog's content could be dragged and bounced even when it fitted; now it moves only up
+        // and down, only when it does not fit, and stops at its ends
+        onOpened: {
+            const flick = enrollDialog.contentItem ? enrollDialog.contentItem.contentItem : null;
+            if (flick && flick.boundsBehavior !== undefined) {
+                flick.boundsBehavior = Flickable.StopAtBounds;
+                flick.flickableDirection = Flickable.VerticalFlick;
+                flick.interactive = Qt.binding(() => flick.contentHeight > flick.height + 1);
+            }
+        }
+""" % KCM_MARK),
+)
+
+
 def patch_kcm(texts):
     """{file: text} with the switch added; raises ValueError when an anchor is not there exactly once."""
     out = dict(texts)
@@ -139,6 +178,10 @@ def patch_kcm(texts):
             out[name] = text.replace(anchor, insert + anchor)   # before the title
         else:
             out[name] = text.replace(anchor, anchor + insert)
+    for name, text, replacement in KCM_REPLACE:
+        if out[name].count(text) != 1:
+            raise ValueError("%s: the text %r is not there once" % (name, text.strip()[:60]))
+        out[name] = out[name].replace(text, replacement)
     return out
 
 
@@ -153,7 +196,7 @@ def main(argv):
             path.write_text(patch_source(path.read_text()))
         else:
             path = tree / "integrations/kde/kcm"
-            names = {name for name, _, _ in KCM}
+            names = {name for name, _, _ in KCM + KCM_REPLACE}
             for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
                 (path / name).write_text(text)
     except (OSError, ValueError) as e:

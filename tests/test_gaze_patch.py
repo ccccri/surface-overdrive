@@ -31,7 +31,13 @@ class KcmPatchTest(unittest.TestCase):
         "gazekcm.h": ("    Q_PROPERTY(QString testMessage READ testMessage NOTIFY testChanged)\n    Q_INVOKABLE void testFace();\n"
                       "    void testChanged();\n    QTimer m_testReset;\n"),
         "gazekcm.cpp": '#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n',
-        "ui/main.qml": '    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n',
+        "ui/main.qml": ('    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
+                        "        onClosed: kcm.stopEnroll()\n"
+                        "                Layout.preferredHeight: Kirigami.Units.gridUnit * 14\n"
+                        "                visible: enrollDialog.started\n"
+                        '                color: "black"\n'
+                        "                    fillMode: Image.PreserveAspectFit\n"
+                        "                    cache: false\n"),
     }
 
     def test_switch_once_and_again(self):
@@ -42,6 +48,9 @@ class KcmPatchTest(unittest.TestCase):
         qml = out["ui/main.qml"]
         self.assertLess(qml.index("refreshSurfaceFace()"), qml.index('title: i18n("Enrolled Faces")'))
         self.assertLess(qml.index("header: ColumnLayout"), qml.index("kcm.setSurfaceFace(checked)"))
+        self.assertIn("Image.PreserveAspectCrop", qml)                     # no black bars
+        self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
+        self.assertNotIn("gridUnit * 14", qml)
         self.assertEqual(patch_gaze.patch_kcm(out), out)
 
     def test_changed_upstream_stops(self):

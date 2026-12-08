@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-07 by claude
+**Last updated:** 2026-12-08 by claude
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -9,7 +9,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock (T-23) is first.** Second round (switch on Gaze's page, front + infrared cameras with the strictest checks but IR alone in the dark (D-030), LED check, IR camera for apps) is in a test bundle on the tablet (D-031). Owner: `sudo bash /var/tmp/so-deploy/deploy.sh`, then T-27 (`team/USER_STEPS.md`). Then the agent checks the journal of `overdrive-irbridge` and `gazed`. Then Bazaar (T-28).
+**Face unlock (T-23) is first.** Image 45.20261207.0 (21:06 build) on the tablet works: enrollment and test recognize the owner. Open (2026-12-08): the large recognizer is too slow on the Pentium, the two cameras cannot stream together (KNOWLEDGE), owner to choose IR-only vs RGB+IR; enrollment dialog fix in /var/tmp/so-deploy3; GPU experiment and LED current next. Then Bazaar (T-28).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
