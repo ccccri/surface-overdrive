@@ -20,6 +20,17 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Welcome Center maximized; corrections to the reinstall review (T-23)
+**Request:** the owner pointed out what the previous review missed: the Welcome Center window is cut with a scroll bar, `sudo` asked for the password instead
+of the face, and the installer recording was not seen to the end.
+**Done:** `image/rootfs/etc/xdg/kwinrulesrc`: a KWin rule opens plasma-welcome maximized (its own size is 36 x 32 grid units, too short for our pages on
+1242 x 828 at 145%); unit test. **Not tried on the tablet.**
+**Findings:** (1) the recordings really hold only 25 s, 20 s and 41 s of frames although the files span 11, 7 and 1 minutes (packet timestamps; the clock
+in the last frame is the start time): Spectacle stopped receiving frames, the previous review did not notice. Cause unknown (screencast stream stall?).
+(2) Gaze is on and one face (IR, 10 captures) is enrolled; `gaze-kde-pam` put it on the lock screen (kde-fingerprint) and login (plasmalogin) only.
+sudo and polkit were left on the password by design (face.py docstring), never recorded as a decision nor told to the owner. Asked the owner.
+**Next:** owner's answer on sudo/polkit by face; try the KWin rule; so-deploy8.
+
 ## 2026-12-10 — claude — Clean reinstall of the tablet checked (T-23)
 **Request:** the owner reinstalled the tablet from scratch; restore ssh and check their screen recordings of the process.
 **Done:** the owner wiped the tablet, installed Fedora 45 and our installer (image 45.20261209.0). ssh had to be re-enabled by hand (`sudo systemctl enable --now sshd`:

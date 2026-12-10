@@ -1,0 +1,15 @@
+# Surface Overdrive: Plasma's Welcome Center opens maximized. Its own size (36 x 32 grid units, plasma-welcome Main.qml) cut
+# our pages on the tablet's screen (1242 x 828 at 145%) and showed a scroll bar (owner, 2026-12-10). Rule 3 = apply initially:
+# the window can still be resized afterwards.
+[General]
+count=1
+rules=surface-overdrive-welcome
+
+[surface-overdrive-welcome]
+Description=Surface Overdrive: Welcome Center fills the screen
+wmclass=plasma-welcome
+wmclassmatch=2
+maximizehoriz=true
+maximizehorizrule=3
+maximizevert=true
+maximizevertrule=3
