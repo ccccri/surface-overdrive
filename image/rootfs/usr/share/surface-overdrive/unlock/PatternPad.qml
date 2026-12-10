@@ -76,7 +76,26 @@ Item {
             x: c.x - width / 2
             y: c.y - height / 2
             color: on ? Kirigami.Theme.highlightColor : Kirigami.Theme.textColor
-            Behavior on width { NumberAnimation { duration: Kirigami.Units.shortDuration } }
+            Behavior on width { NumberAnimation { duration: 90; easing.type: Easing.OutBack } }
+            // a ring that grows and fades from a dot as it is joined
+            Rectangle {
+                id: ring
+                anchors.centerIn: parent
+                width: pattern.dot * 1.55
+                height: width
+                radius: width / 2
+                color: "transparent"
+                border.color: Kirigami.Theme.highlightColor
+                border.width: Math.max(2, pattern.dot * 0.12)
+                opacity: 0
+            }
+            onOnChanged: if (on) pulse.restart()
+            ParallelAnimation {
+                id: pulse
+                // low key (owner, 2026-12-10: the first one was too explosive)
+                NumberAnimation { target: ring; property: "scale"; from: 1; to: 1.45; duration: 300; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ring; property: "opacity"; from: 0.4; to: 0; duration: 300; easing.type: Easing.OutCubic }
+            }
         }
     }
     // A pointer handler, not a MouseArea: the login screen does not turn touches into mouse events, and a finger must draw there too

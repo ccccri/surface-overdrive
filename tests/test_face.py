@@ -51,18 +51,30 @@ class Fake:
 class SwitchTest(unittest.TestCase):
     def test_enable_sets_up_then_runs_every_step(self):
         run, setups = Fake(), []
-        face.enable(run, exists=lambda p: True, setup=lambda: setups.append(1))
-        self.assertEqual(setups, [1])
+        admin = []
+        face.enable(run, exists=lambda p: True, setup=lambda: setups.append(1), admin=lambda: admin.append(1),
+                    admin_back=lambda: [])
+        self.assertEqual((setups, admin), ([1], [1]))
         self.assertEqual(run.calls, list(face.ON))
 
-    def test_enable_never_touches_sudo_polkit_or_the_bridge(self):
+    def test_enable_never_touches_the_bridge(self):
         self.assertEqual({s[1] for s in face.ON if s[0] == face.PAM_TOOL}, {"enable", "enable-login"})
         self.assertNotIn(face.BRIDGE_SERVICE, [a for s in face.ON + face.OFF for a in s])
+
+    def test_admin_failure_takes_everything_back(self):
+        run, back = Fake(), []
+
+        def admin():
+            raise ValueError("no auth line")
+        with self.assertRaisesRegex(RuntimeError, "sudo and polkit"):
+            face.enable(run, exists=lambda p: True, setup=lambda: None, admin=admin, admin_back=lambda: back.append(1) or [])
+        self.assertEqual(back, [1])
+        self.assertEqual(run.calls[-len(face.OFF):], list(face.OFF))
 
     def test_failure_takes_everything_back(self):
         run = Fake(fail=("/usr/bin/gaze-kde-pam enable --force",))
         with self.assertRaisesRegex(RuntimeError, "boom"):
-            face.enable(run, exists=lambda p: True, setup=lambda: None)
+            face.enable(run, exists=lambda p: True, setup=lambda: None, admin=lambda: None, admin_back=lambda: [])
         self.assertEqual(run.calls[-len(face.OFF):], list(face.OFF))
 
     def test_bad_configuration_changes_nothing(self):
@@ -76,7 +88,7 @@ class SwitchTest(unittest.TestCase):
 
     def test_disable_tries_every_step(self):
         run = Fake(fail=("/usr/bin/gaze-kde-pam disable-login",))
-        self.assertEqual(face.disable(run), ["/usr/bin/gaze-kde-pam disable-login"])
+        self.assertEqual(face.disable(run, admin=lambda: ["x"]), ["x", "/usr/bin/gaze-kde-pam disable-login"])
         self.assertEqual(run.calls, list(face.OFF))
 
     def test_no_gaze_no_change(self):
@@ -89,13 +101,59 @@ class SwitchTest(unittest.TestCase):
         run, setups = Fake(), []
         self.assertEqual(face.refresh(run, exists=lambda p: False, current=lambda: True, setup=lambda: setups.append(1)), [])
         self.assertEqual((run.calls, setups), ([], []))
-        face.refresh(run, exists=lambda p: p == face.LOGIN_FLAG, current=lambda: False, setup=lambda: setups.append(1))
-        self.assertEqual(setups, [1])
+        admin = []
+        face.refresh(run, exists=lambda p: p == face.LOGIN_FLAG, current=lambda: False, setup=lambda: setups.append(1),
+                     admin=lambda: admin.append(1))
+        self.assertEqual((setups, admin), ([1], [1]))
         self.assertEqual(run.calls, [(face.PAM_TOOL, "disable-login"), (face.PAM_TOOL, "enable-login")])
 
     def test_status(self):
         self.assertEqual(face.status(Fake(), exists=lambda p: True, bridge=lambda: {"led": "on"}),
                          {"installed": True, "bridge": True, "daemon": True, "enabled": True, "led": "on"})
+
+
+SUDO = """#%PAM-1.0
+auth       include      system-auth
+account    include      system-auth
+"""
+
+
+class AdminStackTest(unittest.TestCase):
+    def setUp(self):
+        self.dir = tempfile.mkdtemp()
+        self.etc, self.usr = os.path.join(self.dir, "etc"), os.path.join(self.dir, "usr")
+        os.makedirs(self.etc)
+        os.makedirs(self.usr)
+        self.copied = os.path.join(self.dir, "copied-%s")
+        with open(os.path.join(self.etc, "sudo"), "w") as f:
+            f.write(SUDO)
+        with open(os.path.join(self.usr, "polkit-1"), "w") as f:
+            f.write("#%PAM-1.0\n\nauth       include      system-auth\n")
+
+    def read(self, *p):
+        with open(os.path.join(self.dir, *p)) as f:
+            return f.read()
+
+    def test_block_before_first_auth_once(self):
+        text = face.with_admin_block(face.with_admin_block(SUDO))
+        self.assertEqual(text.count("pam_gaze.so"), 1)
+        self.assertLess(text.index("pam_faillock.so"), text.index("pam_gaze.so"))
+        self.assertLess(text.index("pam_gaze.so"), text.index("auth       include"))
+        self.assertEqual(face.without_admin_block(text), SUDO)
+        with self.assertRaises(ValueError):
+            face.with_admin_block("#%PAM-1.0\naccount include x\n")
+
+    def test_on_then_off_leaves_nothing(self):
+        face.admin_on(self.etc, self.usr, self.copied)
+        self.assertIn("pam_gaze.so", self.read("etc", "sudo"))
+        self.assertIn("pam_gaze.so", self.read("etc", "polkit-1"))
+        self.assertTrue(os.path.exists(self.copied % "polkit-1"))
+        face.admin_on(self.etc, self.usr, self.copied)          # again (each start of gazed): still one block
+        self.assertEqual(self.read("etc", "polkit-1").count("pam_gaze.so"), 1)
+        self.assertEqual(face.admin_off(self.etc, self.copied), [])
+        self.assertEqual(self.read("etc", "sudo"), SUDO)
+        self.assertFalse(os.path.exists(os.path.join(self.etc, "polkit-1")))
+        self.assertFalse(os.path.exists(self.copied % "polkit-1"))
 
 
 class SettingsTest(unittest.TestCase):

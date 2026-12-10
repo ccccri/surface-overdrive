@@ -31,6 +31,8 @@ class PanelTest(unittest.TestCase):
         text = 'var panel = new Panel\npanel.addWidget("org.kde.plasma.kickoff")\n'
         out = mod.patch_panel(text)
         self.assertLess(out.index('panel.hiding = "dodgewindows"'), out.index("kickoff"))
+        self.assertIn('var kickoff = panel.addWidget("org.kde.plasma.kickoff")\n', out)
+        self.assertIn('kickoff.writeConfig("popupHeight", 528)', out)
         self.assertIn('panel.opacity = "translucent"', out)
         self.assertEqual(mod.patch_panel(out), out)
 

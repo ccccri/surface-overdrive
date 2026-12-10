@@ -73,6 +73,16 @@ class UnlockTest(unittest.TestCase):
         self.assertFalse(unlock.status(USER, self.store)["blocked"])
         self.assertTrue(unlock.check(USER, "2580", self.store))
 
+    def test_was_code_tells_a_wrong_code_from_a_password(self):
+        self.assertFalse(unlock.was_code(USER, "0000", self.store))          # no code set: everything is a password
+        unlock.set_code(USER, "pin", "2580", self.store)
+        self.assertTrue(unlock.was_code(USER, "0000", self.store))
+        self.assertFalse(unlock.was_code(USER, "correct horse", self.store))
+        self.assertFalse(unlock.was_code(USER, "9" * 100, self.store))
+        unlock.set_code(USER, "pattern", "1235", self.store)
+        self.assertTrue(unlock.was_code(USER, "7415", self.store))
+        self.assertFalse(unlock.was_code(USER, "1123", self.store))          # a dot twice: not a pattern
+
     def test_right_code_forgets_wrong_tries(self):
         unlock.set_code(USER, "pin", "2580", self.store)
         for _ in range(unlock.MAX_TRIES - 1):

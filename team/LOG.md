@@ -20,6 +20,75 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — PIN/pattern pad: bigger and stable, key feedback, no wait after a wrong code (unfinished, NOT committed)
+**Request:** the owner tried so-lockfix: the pad no longer changes size but is small, and the PIN pad went to the wide layout (0 at the side). Wants big keys
+and dots as before, no "(or look at the screen)" line, no user name (or above), a nine-dot icon on "Use Pattern" (was Breeze's 4x4 grid), no long wait after
+a wrong PIN/pattern, iPhone-like key feedback, smoother pattern. Also queued: Screen Locking page confirm button next to Cancel; polkit dialog too short
+with Gaze's message (buttons pushed out); faster face unlock: the large recognizer on one frame, and later an optional "unlock on one frame with the small
+model, keep checking for a few seconds after" mode.
+**In the working tree (tests pass, QML syntax checked, NOT tried):** messages count as one line (two made the pad small and wide); the fingerprint
+FailableLabel hidden; name label hidden; `overdrive-pattern-symbolic` icon (hicolor); PinPad keys light at once, fade out, shrink a little, type on press;
+pattern dots pop and send a ring; `unlock-check --was-code` + a `[success=die]` PAM line end a wrong code before password-auth (no 2 s pam_faildelay).
+Test bundle `/var/tmp/so-pad/apply.py` (sudo; /usr part gone at restart, /etc/pam.d/kde keeps the line).
+**Next:** owner tries so-pad; then commit; then KCM confirm button, polkit dialog height, face speed.
+
+## 2026-12-10 — claude — Face unlock on sudo and polkit (D-034); slow unlock measured; pad shrink and fingerprint text found
+**Request:** the owner: face for sudo and admin prompts; then: face unlock is too slow (PIN is quicker), the PIN pad / pattern dots get smaller at random
+(e.g. at login after a logout), and the lock screen says "(or scan your fingerprint on the reader)".
+**Done and tried on the tablet:** `face.py` puts our block (faillock preauth, pam_gaze) in `/etc/pam.d/sudo` and a copy of `polkit-1` (test install
+`/var/tmp/so-admin.sh`); the owner's `sudo ls` in Konsole passed by face (3.8 s) once my ssh connection was closed: Gaze refuses elevation by face while
+the user has any remote session (`user_remote=true`), my ssh ControlMaster counts. Committed. Polkit prompt by face not yet seen.
+**Found (read and measured from the journal):** unlock takes 3.8-5.4 s: each IR frame runs the large recognizer (649 ms) and Gaze wants 6 liveness frames and
+3 attentive ones. The pad shrink: `ci/patch_unlock_pad.py` gives the pad the height left by the messages, so every message (Gaze's prompts, failed tries,
+the fingerprint line) changed the key size. The fingerprint line is plasma-desktop's lockscreen `MainBlock.qml` FailableLabel (Gaze answers through
+kde-fingerprint).
+**In the working tree, NOT committed, NOT tried:** `ci/patch_unlock_pad.py`: messages count as two lines whatever they say (and are capped at two), the
+fingerprint line reads "(or look at the screen)"; tests. Test install for the lock screen: `/var/tmp/so-lockfix.py` (dry run on a copy passed).
+**Next:** owner tries the lock screen fix; speed of face unlock (recognizer on one frame only, or the small recognizer: owner's choice).
+
+## 2026-12-10 — claude — Launcher tall enough not to scroll its categories
+**Request:** the owner: the Welcome Center now fits (KWin rule tried by them: good). The launcher (Kickoff) shows a scroll bar for a few pixels at its default size; make it just tall enough.
+**Done:** `ci/patch_plasma_defaults.py panel`: the default panel template now sets Kickoff's `popupHeight` to 528 (Kickoff's own: 509) for new desktops; unit test.
+On the owner's desktop the same value was written live with plasmashell's scripting (`currentConfigGroup = []`, `writeConfig("popupHeight", 528)`).
+528 comes from a screenshot at 509 (category list about 10 logical px short), **not seen at 528**: opening the launcher over D-Bus for a screenshot worked
+once and then did not; the owner should look. Screenshots deleted.
+
+## 2026-12-10 — claude — Welcome Center maximized; corrections to the reinstall review (T-23)
+**Request:** the owner pointed out what the previous review missed: the Welcome Center window is cut with a scroll bar, `sudo` asked for the password instead
+of the face, and the installer recording was not seen to the end.
+**Done:** `image/rootfs/etc/xdg/kwinrulesrc`: a KWin rule opens plasma-welcome maximized (its own size is 36 x 32 grid units, too short for our pages on
+1242 x 828 at 145%); unit test. **Not tried on the tablet.**
+**Findings:** (1) the recordings really hold only 25 s, 20 s and 41 s of frames although the files span 11, 7 and 1 minutes (packet timestamps; the clock
+in the last frame is the start time): Spectacle stopped receiving frames, the previous review did not notice. Cause unknown (screencast stream stall?).
+(2) Gaze is on and one face (IR, 10 captures) is enrolled; `gaze-kde-pam` put it on the lock screen (kde-fingerprint) and login (plasmalogin) only.
+sudo and polkit were left on the password by design (face.py docstring), never recorded as a decision nor told to the owner. Asked the owner.
+**Next:** owner's answer on sudo/polkit by face; try the KWin rule; so-deploy8.
+
+## 2026-12-10 — claude — Clean reinstall of the tablet checked (T-23)
+**Request:** the owner reinstalled the tablet from scratch; restore ssh and check their screen recordings of the process.
+**Done:** the owner wiped the tablet, installed Fedora 45 and our installer (image 45.20261209.0). ssh had to be re-enabled by hand (`sudo systemctl enable --now sshd`:
+a fresh install has sshd off and the image does not turn it on), then `ssh-copy-id`; the tablet's address changed (PC's ssh alias updated, old host key removed).
+Read the owner's three screen recordings: installer download (only the first ~10% recorded; cosmetic ghosting of the art while the Konsole window is resized),
+Welcome Center pages, Screen Locking page, `gaze doctor` (0 errors, 3 warnings: sudo/polkit PAM without Gaze, state storage not encrypted; expected while
+face unlock is off). On the tablet: `overdrivectl status` overall ok, no failed units, gaze 0.6.1 installed. Copied the recordings only to look, then deleted them.
+Bundle so-deploy8 copied to /var/tmp (not run yet; Discover's notifier was running an rpm-ostree update check).
+
+## 2026-12-10 — claude — Enrollment: front camera picture with face marks, on beta/enroll-rgb-preview (T-23)
+**Request:** the owner gives up on a drawn/3D face (all ugly): keep a version with the live infrared picture, and try the colour camera without noticeable
+lag, with the recognized face marked (box/landmarks) as feedback. They are reinstalling the tablet from scratch (Fedora 45, then our image) to test a
+clean install; the tablet is unreachable until they reconnect it.
+**Done (branch `beta/enroll-rgb-preview`, commit 189671e, NOT on main):** gazed patch items 5-6: `GAZE_SURFACE_ENROLL_PREVIEW_RGB` (gazed drop-in) makes the front
+camera enrollment's picture when only IR is configured; it runs the IR models' detector for the pose, at a held pose closes, the IR thread takes one lit
+frame, releases the camera (flag `ir_released`) before the recognizer, the front camera reopens; step done on the IR capture alone; no RGB template. The
+preview draws corner brackets + 5 landmarks (green when usable) in every loop (`detect_pose`, `with_face_marks`). KCM: camera picture always, pulsing
+arrow over it from `enrollPromptId`; the 3D guide, mesh and `tools/dev/head_mesh.py` removed, qt6-qtquick3d no longer installed by name.
+Without the variable (or on main) the infrared picture shows, now also with marks only on the branch.
+**Verified:** unit tests; gazed and KCM built in fedora:45 without warnings; the patch applies to clean v0.6.1. Nothing tried on the tablet.
+Test bundle kept on the PC: `~/Claude/so-build/so-deploy8` (gazed, KCM, runtime drop-in with the variable) — copy to the tablet's /var/tmp when it is back.
+**Not done / open:** the camera switch time per pose (expected a freeze of 1-2 s per pose, to measure); whether libcamera reopens cleanly 5 times in a row.
+main (and the image the owner reinstalls from) still has the rejected mannequin guide.
+**Next:** when the tablet is back: restore ssh, copy so-deploy8, owner runs it and enrolls; then merge the branch to main if good.
+
 ## 2026-12-08 — claude — Enrollment guide: CC0 mannequin bust instead of primitive shapes (T-23)
 **Request:** the owner did not install so-deploy6: the sphere head looked terrible. Find a decent mannequin head online (else draw a 2D Face ID-like face);
 for now only the 3D model.

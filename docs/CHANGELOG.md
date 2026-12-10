@@ -2,6 +2,18 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-10
+
+- **Face unlock for sudo and the administrator prompts** too, when it is on: the face first, the password after it (D-034). Not yet verified.
+- **Welcome Center opens maximized**: at its own size our pages did not fit the Surface's screen and showed a scroll bar. Verified (by the owner).
+- **PIN and pattern pad**: bigger and always the same size (messages take one fixed line, the user name and the fingerprint hint are gone),
+  keys that light up and spring back under the finger, pattern dots that pop with a small ring, a nine-dot icon on "Use Pattern", and no
+  two-second wait after a wrong PIN or pattern (it is no longer tried as a password). Verified on the lock screen (the springier keys, the
+  softer ring and the tighter rows when held sideways not yet).
+- **Choosing a PIN in Screen Locking**: a "Next" button next to Cancel instead of the arrow by the 0. Not yet verified.
+- **Administrator prompt** at least 640 x 300, so face unlock's message no longer pushes its buttons out. Not yet verified.
+- **The launcher is a little taller** (528 instead of 509), so its list of categories no longer scrolls for a few pixels. Not yet verified.
+
 ## 2026-12-08
 
 - **Face unlock with the infrared camera alone**, as Windows Hello does, with Gaze's large recognizer (the "maximum" one) and threshold 0.6, the infrared

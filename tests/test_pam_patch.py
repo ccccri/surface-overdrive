@@ -14,7 +14,8 @@ KDE = ("auth        substack      password-auth\n"
 class PamPatch(unittest.TestCase):
     def test_goes_before_the_password_once(self):
         once = patch_pam.patch(KDE)
-        self.assertLess(once.index("unlock-check"), once.index("substack"))
+        self.assertLess(once.index("unlock-check\n"), once.index("[success=die default=ignore]"))
+        self.assertLess(once.index("unlock-check --was-code"), once.index("substack"))
         self.assertEqual(patch_pam.patch(once), once)
 
     def test_leaves_an_unknown_layout_alone(self):

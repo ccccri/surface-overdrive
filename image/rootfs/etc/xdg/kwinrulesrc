@@ -1,0 +1,24 @@
+# Surface Overdrive: Plasma's Welcome Center opens maximized. Its own size (36 x 32 grid units, plasma-welcome Main.qml) cut
+# our pages on the tablet's screen (1242 x 828 at 145%) and showed a scroll bar (owner, 2026-12-10). Rule 3 = apply initially:
+# the window can still be resized afterwards.
+# The administrator prompt (polkit-kde-agent) has a fixed size made for its own lines; Gaze's blue message pushed Details, OK and
+# Cancel out of it (owner, 2026-12-10). Rule 2 = force: it is at least 640 x 300 (measured without the message: 631 x 186 + title).
+[General]
+count=2
+rules=surface-overdrive-welcome,surface-overdrive-polkit
+
+[surface-overdrive-welcome]
+Description=Surface Overdrive: Welcome Center fills the screen
+wmclass=plasma-welcome
+wmclassmatch=2
+maximizehoriz=true
+maximizehorizrule=3
+maximizevert=true
+maximizevertrule=3
+
+[surface-overdrive-polkit]
+Description=Surface Overdrive: room for face unlock's message in the administrator prompt
+wmclass=polkit-kde-authentication-agent
+wmclassmatch=2
+minsize=640,300
+minsizerule=2

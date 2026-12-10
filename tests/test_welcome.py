@@ -37,6 +37,22 @@ class WelcomeTest(unittest.TestCase):
         for page in welcome.PAGES.split(","):
             self.assertTrue(os.path.exists(os.path.join(root, page + ".qml")), page)
 
+    def test_welcome_center_opens_maximized(self):
+        import configparser
+        path = os.path.join(os.path.dirname(__file__), "..", "image/rootfs/etc/xdg/kwinrulesrc")
+        rules = configparser.ConfigParser(interpolation=None)
+        rules.optionxform = str
+        rules.read(path)
+        names = rules["General"]["rules"].split(",")
+        self.assertEqual(int(rules["General"]["count"]), len(names))
+        rule = rules["surface-overdrive-welcome"]
+        polkit = rules["surface-overdrive-polkit"]
+        self.assertEqual((polkit["minsize"], polkit["minsizerule"]), ("640,300", "2"))
+        self.assertEqual(rule["wmclass"], "plasma-welcome")
+        for key in ("maximizehoriz", "maximizevert"):
+            self.assertEqual(rule[key], "true")
+            self.assertEqual(rule[key + "rule"], "3")       # apply initially
+
 
 if __name__ == "__main__":
     unittest.main()

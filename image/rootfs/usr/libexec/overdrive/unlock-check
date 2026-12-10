@@ -6,4 +6,4 @@ import sys
 sys.path.insert(0, "/usr/lib/overdrive/python")
 from overdrive.unlock import pam_main
 
-sys.exit(pam_main())
+sys.exit(pam_main(sys.argv[1:]))

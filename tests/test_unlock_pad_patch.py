@@ -17,6 +17,9 @@ class UnlockPadPatch(unittest.TestCase):
         self.assertIn("UnlockPad.qml", once)
         self.assertIn("visible: !overdrivePad.padActive", once)
         self.assertIn("function onFailed(kind)", once)
+        self.assertIn("Authenticator.Fingerprint\n        visible: false", once)
+        self.assertIn("h += natural(c) + inner.spacing", once)       # messages count as a fixed height
+        self.assertIn("h += natural(c); n++", once)
         self.assertEqual(patch_unlock_pad.patch(once, "lockscreen"), once)
 
     def test_login_screen(self):
