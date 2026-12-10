@@ -20,6 +20,24 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Dim check fixed (windowClass), panel hold 2 s, tray spacing, prettier PIN, Gaze Settings maximized, unlock timings
+**Request:** owner's report: tray switch works for "show" but in "never" the floating keyboard flashes ~1 s when a menu opens; hold menu unreachable;
+ripple a bit stronger, filled dots smaller; admin prompt now too tall; floating keyboard still dimmed (screen recording, MP4, full 64 s: Spectacle fixed);
+prettier PIN keys; Next works; tray icons a bit more spaced; panel edit mode after the desktop's long hold; enrollment picture small in "Gaze Settings"
+(right in System Settings), flash still strong, corners fixed; unlock feels faster; start scanning before the swipe; the fast-unlock mode (T-29) asked again.
+**Done:** dimscreen check used `resourceClass`, which an effect's EffectWindow does not have: now `windowClass` contains kwin_wayland. Floating keyboard
+window shows only while `KWinVirtualKeyboard.active` (plasma-keyboard patch, built with keyboard-dev.sh, deployed). Tray switch: hold = show now.
+Ripple 1.7x/0.5/380 ms, filled dot 1.35x. PIN keys: soft disc + thin rim, light digit, phone letters, highlight while pressed. Prompt 640x245.
+`ci/patch_panel_hold.py` (TapHandler longPressThreshold 2 s, built by build_taskmanager.sh as org.kde.panel.so) built and installed. Tray iconSpacing 3
+on the owner's config only (image default not done: where the layout script writes a systray key is unverified). KWin rule maximizes kcm_* windows
+(Gaze Settings = kcmshell6, class kcm_gaze). Beta: reopened front camera shown only when steady AND within 25% of the last shown brightness, < 235.
+**Measured (journal, "overdrive: IR frame"):** unlock 1.33-1.52 s from camera open: first frame + recognizer ~0.96-1.17 s, then 8-9 tracked frames at
+30-50 ms for liveness/attention. Tracked embedding works (reused=true). The fast mode only pays with the small recognizer w600k_mbf (51 ms), which is not
+in /var/cache/gaze (download needed: asked the owner).
+**Verified on the tablet:** prompt sizes (KWin script), Gaze Settings maximized (1241x828), panel .so loads, tray spacing (screenshot), keyboard has no QML
+errors. **Not seen:** dim fix, keyboard flash fix (touch only), PIN look (the test greeter did not show the pad to the virtual mouse), enrollment flash.
+**Next:** owner tries; answer on the small model download; T-29 then; T-33.
+
 ## 2026-12-10 — claude — Admin prompt size, floating keyboard dim (2nd try), tray keyboard switch, bigger enrollment picture
 **Request:** the owner (tablet did not restart: overlay intact) found: floating keyboard still grey, admin prompt still cut by Gaze's message, Screen
 Locking's "Next" missing, enrollment flash still there and the picture switching between square and rounded corners, unlock no faster. Wants: a much

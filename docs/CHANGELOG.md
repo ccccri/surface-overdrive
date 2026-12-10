@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-10
 
+- **Panel edit mode after a 2 s hold** like the desktop (a slow tap on a panel icon opened it). Installed on the tablet; the hold not tried.
+- **PIN keys** look like a phone's: soft disc, thin rim, letters under the digits. **Pattern:** a stronger ring, smaller joined dots. Not seen.
+- **"Gaze Settings" opens full screen**, so the face enrollment picture is as large as in System Settings. Verified on the tablet (window size).
 - **On-screen keyboard switch in the system tray:** tap to choose whether the keyboard opens by itself when a text field is
   tapped; hold for the other choices and "Show the keyboard now". Plasma 6.8's own item hid in the tray's overflow. Loaded on the tablet, not yet seen.
 - **Administrator prompt:** opens at 640 x 320 so Gaze's message no longer pushes Details, OK and Cancel out. Verified on the tablet (screenshot).
