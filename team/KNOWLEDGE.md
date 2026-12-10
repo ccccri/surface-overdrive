@@ -211,7 +211,17 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
 
 - The tablet's screen in Plasma: 1242x828 logical (1800x1200 at 145%). A dialog taller than about 0.9 of that scrolls.
 - The white light by the front camera is `/sys/class/leds/INT33BE_00::privacy_led` (on INT3472:02); the kernel lights it while the front camera streams.
-  The IR bridge writes it while the IR camera streams (only turns off what it lit). Whether the kernel lets sysfs write it is checked by so-deploy6.
+  The IR bridge writes it while the IR camera streams (only turns off what it lit). **The kernel refuses the write (EBUSY, seen 2026-12-10)**: the
+  v4l2 core takes the LED for the front sensor and disables its sysfs. Lighting it with IR needs a kernel change (e.g. `led_sysfs_enable` from our
+  ov5693 patch), not tried; then the bridge's delayed off (2.5 s) must not put out a light the front camera has just taken.
+- During enrollment the cameras swap at every pose (front closes, IR takes ~5 frames, front reopens): the front camera's own light goes off and on
+  each time, and its first frames after reopening are overexposed. The preview now skips the first 350 ms after a reopen.
+- Gaze refuses face elevation while the user has **any** ssh session (`user_remote`), and still prints "Please look at the camera" first.
+  `/usr/libexec/overdrive/over-ssh` (pam_exec, in our sudo/polkit block) skips Gaze when the asking program runs under ssh. The agent's ssh
+  ControlMaster counts as a session: close it (`ssh -O exit surface`) before the owner tries sudo by face.
+- Spectacle: VP9 is software-encoded here and stalls after ~20 s; MP4/H.264 uses VA-API (D-035).
+- KWin's dimscreen effect: the docked keyboard is caught as the input panel (utility, not moveable, skip switcher); the floating one is a layer-shell
+  window named after plasma-keyboard and needs its own check (ci/patch_dimscreen.py).
 - Qt Quick 3D (qt6-qtquick3d) is in the base image and now installed by name. The head (`ci/gaze/FaceGuide3D.qml`) can be rendered on the PC:
   fedora:45 container with qt6-qtquick3d, qt6-qtdeclarative-devel (the `qml` tool), kf6-kirigami, mesa-dri-drivers, Xvfb; `LIBGL_ALWAYS_SOFTWARE=1
   xvfb-run qml harness.qml`, with `grabToImage`. Change the pose only in the grab's callback, or each picture shows the next pose. Signs found that way:

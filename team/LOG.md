@@ -20,6 +20,25 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Floating keyboard dim, enrollment without bars, oval mark, sudo over ssh, Spectacle (owner away until 20:00)
+**Request:** the owner ran so-pad, so-deploy9 and the sudoers file (NOPASSWD for the agent, temporary). Reported: floating keyboard dimmed behind the
+polkit dialog (docked/split fine); enrollment black bars back (make the dialog as wide as the picture); face mark rounder, like the arrows; smoother
+front-to-IR hand-over and less lag; strobe-like flashing during enrollment; "Please look at the camera, face authentication unavailable" when sudo
+ran over ssh. Work alone until 20:00.
+**Done:** main: `ci/patch_dimscreen.py` also leaves windows of class plasma-keyboard bright (applied on the tablet, effect reloaded); `over-ssh`
+pam_exec check before pam_gaze in our sudo/polkit block (face.py + test); `/etc/xdg/spectaclerc` MP4 default (D-035); IR bridge keeps the white light
+2.5 s after the IR camera stops (moot for now: the kernel refuses the write, EBUSY); Gaze switch label names sudo and admin prompts.
+Beta `beta/enroll-rgb-preview` (main merged in): dialog width from the picture's aspect at 0.44 of the window height, preview exactly that high (no
+bars); oval face mark with smaller landmark dots; preview skips 350 ms after the front camera reopens (overexposed frames = the flashing on screen).
+Patch regenerated, applies to clean v0.6.1.
+**Verified:** unit tests (311, OK). On the tablet: over-ssh returns 0 under ssh and 1 without SSH_CONNECTION; sudo PAM file refreshed with the line;
+new gazed, KCM, bridge installed in the overlay (all active); the Gaze page opens without QML errors (screenshot, deleted); bridge logs EBUSY for the
+white light. **Not seen:** the floating keyboard under a real prompt, the enrollment dialog/oval/flash with a face, sudo by face after the change,
+unlock speed with so-deploy9 (no unlock in the journal since it was installed), a whole MP4 recording.
+**Not done / open:** enrollment lag beyond the 350 ms skip; white light with IR needs a kernel change (T-32); T-29 fast mode, T-30.
+The owner should remove `/etc/sudoers.d/90-agent-temp` when the agent no longer needs it.
+**Next:** owner tries enrollment (bars, oval, flashing), the floating keyboard on a prompt, sudo by face, lock-screen unlock speed; then merge the beta.
+
 ## 2026-12-10 — claude — Pad tweaks, Next button, admin prompt room, faster face unlock built (owner away)
 **Request:** the owner liked the new pattern and the shorter wait; asked for a softer ring, springier PIN keys, bigger PIN when held sideways, the Next button,
 the admin prompt fix, faster face unlock, the camera shown in admin prompts (later), and to keep working alone until 19:00.

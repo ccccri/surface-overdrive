@@ -9,7 +9,10 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock (T-23) is first.** The owner is reinstalling the tablet from scratch (2026-12-10; ssh to restore). Next test: branch `beta/enroll-rgb-preview` (front camera picture during enrollment, face marked, infrared alone captures; bundle `~/Claude/so-build/so-deploy8` on the PC), then merge. Main's image still shows the rejected 3D mannequin guide. Also untested: LED 292 mA and the white light with IR (in the image). GPU experiment later. Then Bazaar (T-28).
+**Face unlock (T-23) is first.** Tablet reinstalled 2026-12-10 (IP .198), face for sudo/polkit on main (D-034). In the tablet's overlay now: beta
+`beta/enroll-rgb-preview` gazed+KCM (front camera picture, oval mark, no bars, tracked embedding for speed), bridge, over-ssh. Owner to try enrollment,
+sudo, lock-screen speed, floating keyboard on a prompt; then merge the beta. Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`,
+owner removes it). Then T-29, T-30, T-32, Bazaar (T-28).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;
@@ -39,7 +42,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [ ] T-29 claude — Face unlock speed: gazed reuses the embedding of the face it is tracking (recognizer once per face, not per frame; built 2026-12-10, to try).
       Then the owner's optional mode: unlock on one frame with the small recognizer, keep checking a few seconds after, back to the lock screen if it fails.
 - [ ] T-30 claude — Admin prompt (polkit) that shows the face or the camera while Gaze looks (owner's idea, 2026-12-10).
-- [ ] T-31 agent — Spectacle screen recordings on the tablet stop getting frames after ~20 s although the file keeps growing (seen 2026-12-10).
+- [~] T-31 agent — Spectacle recordings stalled after ~20 s: VP9 in software. MP4/H.264 default shipped (D-035); a whole recording not yet made.
+- [ ] T-32 claude — White camera light with the IR camera: the kernel refuses the sysfs write (EBUSY); needs a kernel change (KNOWLEDGE "Enrollment guide").
 - [ ] T-28 claude — Bazaar instead of Discover (D-032): Bazaar's look and curated apps, Discover removed, system image updates (and firmware) inside the same app
       if possible (Bazaar is GPL-3, GTK4; system updates today come through Discover's rpm-ostree backend). After face unlock works.
 - [x] T-25 user — LED probe run (2026-12-07): the sensor's strobe registers light nothing.

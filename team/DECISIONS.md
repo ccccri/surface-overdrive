@@ -130,3 +130,7 @@ picture to centre the face during enrollment: not possible while the infrared ca
 screens; sudo and polkit kept the password alone, a choice of the agent never put to the owner. The owner wants the face there too, the password still
 offered after it. Our own block (faillock preauth, then `pam_gaze.so` with `[success=done default=ignore]`) goes before the first auth line of
 `/etc/pam.d/sudo` and of `/etc/pam.d/polkit-1` (copied from `/usr/lib/pam.d` and removed again when off), and is made anew at each start of gazed.
+
+**D-035 · 2026-12-10 · Agent — Spectacle records MP4 (H.264) by default (`/etc/xdg/spectaclerc`).** Its default, WebM/VP9, has no hardware encoder on
+the Surface Go's chip: the Pentium encoded it in software, fell behind and after ~20 s dropped every frame while the file kept growing (the owner's
+reinstall recordings). H.264 through VA-API runs at 4.5x real time on the tablet. The owner can still pick another format in Spectacle.
