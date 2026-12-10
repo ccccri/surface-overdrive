@@ -2,7 +2,7 @@
  * Surface Overdrive: a switch in the system tray for the on-screen keyboard. Plasma 6.8's own item ("On-Screen Keyboard",
  * org.kde.plasma.manage-inputmethod) hides itself in the tray's overflow and a tap opens its settings page; the owner wanted
  * what Plasma had before: one tap to choose whether the keyboard opens by itself when a text field is tapped (the automatic
- * choice is not always right), shown in the tray (2026-12-10). Hold (or right click) for the other choices.
+ * choice is not always right), shown in the tray (2026-12-10). Hold to show it now; right click for the other choices.
  * The keyboard's settings stay KWin's: this only sets its mode (Never / NonMouseInput) through the same API as Plasma's item.
  */
 import QtQuick
@@ -29,8 +29,8 @@ PlasmoidItem {
     Plasmoid.icon: automatic ? "input-keyboard-virtual-show-symbolic" : "input-keyboard-virtual-off-symbolic"
     Plasmoid.title: i18n("On-Screen Keyboard")
     toolTipMainText: i18n("On-Screen Keyboard")
-    toolTipSubText: automatic ? i18n("Opens by itself when you tap a text field\nTap: never open by itself. Hold: more")
-                              : i18n("Does not open by itself\nTap: open when a text field is tapped. Hold: more")
+    toolTipSubText: automatic ? i18n("Opens by itself when you tap a text field\nTap: never open by itself. Hold: show it now")
+                              : i18n("Does not open by itself\nTap: open when a text field is tapped. Hold: show it now")
     Plasmoid.onActivated: toggle()
 
     preferredRepresentation: fullRepresentation
@@ -49,8 +49,11 @@ PlasmoidItem {
             id: mouse
             anchors.fill: parent
             hoverEnabled: true
+            acceptedButtons: Qt.LeftButton
             onClicked: root.toggle()
-            // a long press opens the item's menu, as a right click does (the tray handles both)
+            // holding shows the keyboard at once (the menu was hard to reach with a finger, owner 2026-12-10); the other
+            // choices stay in the right-click menu and in the tray's own menu
+            onPressAndHold: root.osk.forceActivate()
         }
     }
 
