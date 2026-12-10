@@ -1,0 +1,5 @@
+# Surface Overdrive: screen recordings in MP4 (H.264), which the graphics chip encodes. Spectacle's default, WebM (VP9), has no
+# hardware encoder on this chip: the Pentium encoded it in software, fell behind, and after about 20 s dropped every frame while
+# the file went on growing (2026-12-10, "Filter queue is full, dropping frame"). 2 = VideoPlatform::MP4_H264.
+[VideoSave]
+preferredVideoFormat=2
