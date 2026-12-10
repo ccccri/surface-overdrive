@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-10
 
+- **On-screen keyboard switch in the system tray:** tap to choose whether the keyboard opens by itself when a text field is
+  tapped; hold for the other choices and "Show the keyboard now". Plasma 6.8's own item hid in the tray's overflow. Loaded on the tablet, not yet seen.
+- **Administrator prompt:** opens at 640 x 320 so Gaze's message no longer pushes Details, OK and Cancel out. Verified on the tablet (screenshot).
 - **Screen recordings in MP4** (Spectacle): the graphics chip encodes H.264 at 4.5x real time on the tablet; the old default,
   WebM, was encoded by the processor, fell behind after about 20 s and then recorded nothing but kept the file growing.
   Measured on the tablet (encoders); a whole recording not yet made.
