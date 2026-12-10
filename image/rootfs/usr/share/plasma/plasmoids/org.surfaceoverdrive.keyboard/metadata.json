@@ -1,0 +1,17 @@
+{
+    "KPackageStructure": "Plasma/Applet",
+    "KPlugin": {
+        "Authors": [{ "Name": "Surface Overdrive" }],
+        "Category": "System Information",
+        "Description": "Tap to let the on-screen keyboard open by itself or not; hold for more",
+        "EnabledByDefault": true,
+        "Icon": "input-keyboard-virtual",
+        "Id": "org.surfaceoverdrive.keyboard",
+        "License": "GPL-2.0-or-later",
+        "Name": "On-Screen Keyboard Switch",
+        "Version": "1.0"
+    },
+    "X-Plasma-API-Minimum-Version": "6.0",
+    "X-Plasma-NotificationArea": "true",
+    "X-Plasma-NotificationAreaCategory": "Hardware"
+}

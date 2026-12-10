@@ -26,9 +26,9 @@ ADDED = ANCHOR + """        %s the on-screen keyboard is how the password gets t
         if (window.utility && !window.moveable && window.skipSwitcher) {
             return;
         }
-        // the floating keyboard is a layer-shell window of its own, which KWin names after the program (owner, 2026-12-10:
-        // floating, it was dimmed; docked and split it was not)
-        if (String(window.windowClass).indexOf("plasma-keyboard") !== -1) {
+        // the floating keyboard is a layer-shell window of its own, as large as the screen (the keyboard is drawn inside it); KWin
+        // started the keyboard, so it names that window after itself (seen on the tablet, 2026-12-10). Floating, it was dimmed
+        if (window.resourceClass == "kwin_wayland" && !window.moveable && window.skipSwitcher) {
             return;
         }
 """ % MARK

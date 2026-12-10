@@ -43,6 +43,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
       Then the owner's optional mode: unlock on one frame with the small recognizer, keep checking a few seconds after, back to the lock screen if it fails.
 - [ ] T-30 claude — Admin prompt (polkit) that shows the face or the camera while Gaze looks (owner's idea, 2026-12-10).
 - [~] T-31 agent — Spectacle recordings stalled after ~20 s: VP9 in software. MP4/H.264 default shipped (D-035); a whole recording not yet made.
+- [ ] T-33 claude — Floating keyboard and windows avoid each other (owner, 2026-12-10); kwinrc has OverlayVirtualKeyboardOnWindows=true for the docked one.
+- [ ] T-34 claude — Face-mark styles as mock-ups on a photo of the owner (oval, landmarks, connected points), sent in chat only, never in the repo.
 - [ ] T-32 claude — White camera light with the IR camera: the kernel refuses the sysfs write (EBUSY); needs a kernel change (KNOWLEDGE "Enrollment guide").
 - [ ] T-28 claude — Bazaar instead of Discover (D-032): Bazaar's look and curated apps, Discover removed, system image updates (and firmware) inside the same app
       if possible (Bazaar is GPL-3, GTK4; system updates today come through Discover's rpm-ostree backend). After face unlock works.

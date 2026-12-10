@@ -20,6 +20,24 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Admin prompt size, floating keyboard dim (2nd try), tray keyboard switch, bigger enrollment picture
+**Request:** the owner (tablet did not restart: overlay intact) found: floating keyboard still grey, admin prompt still cut by Gaze's message, Screen
+Locking's "Next" missing, enrollment flash still there and the picture switching between square and rounded corners, unlock no faster. Wants: a much
+bigger enrollment picture; mock-ups of face marks on a photo of them (oval, landmarks, connected points); the floating keyboard and windows to avoid each
+other; back the tray button that turns the keyboard's opening by itself on/off (tap toggles, hold for more); later a Spectacle check; less lag.
+**Done:** found with a KWin script on the tablet: the polkit window stayed 630x186 (a forced minimum does nothing on a fixed-size dialog) -> rule now
+forces a maximum and applies 640x320 at open (measured 640x320, buttons visible in a screenshot). The floating keyboard is a screen-sized layer window
+named `kwin_wayland` (not plasma-keyboard): dimscreen check changed. Screen Locking page built and installed (it was only on main, never on the tablet).
+New plasmoid `org.surfaceoverdrive.keyboard` in the tray (owner's appletsrc edited: Plasma's item removed from extraItems, ours added and shown;
+backup in /var/tmp/appletsrc.owner-backup). Beta: dialog width from (window height - 13 grid units) x aspect, square corners, crop fill; preview after
+reopen waits for two frames within 4% brightness (250 ms-1.5 s); per-frame "overdrive: IR frame" timing line in gazed (temporary).
+**Found:** lock-screen unlock 19:35 = 1.1 s lost to kscreenlocker restarting its worker ("Worker not ready yet") + 2.7 s of verify (84 IR frames);
+the Gaze "Test" button took 1.2 s. The timing line will say where the 2.7 s go.
+**Verified on the tablet:** prompt size; plasmoid loaded (instance in appletsrc) but not seen (screen locked); dimscreen not seen (screenshots do not
+show the dim). **Not done:** face-mark mock-ups (the photo showed the room, nobody in front: deleted); keyboard/window avoidance (T-33); lag.
+The `/etc/sudoers.d/90-agent-temp` NOPASSWD file makes sudo skip auth, so face sudo cannot be tried while it exists.
+**Next:** owner unlocks once (timing lines), tries enrollment and the tray switch, sits in front for the mock-up photo.
+
 ## 2026-12-10 — claude — Floating keyboard dim, enrollment without bars, oval mark, sudo over ssh, Spectacle (owner away until 20:00)
 **Request:** the owner ran so-pad, so-deploy9 and the sudoers file (NOPASSWD for the agent, temporary). Reported: floating keyboard dimmed behind the
 polkit dialog (docked/split fine); enrollment black bars back (make the dialog as wide as the picture); face mark rounder, like the arrows; smoother
