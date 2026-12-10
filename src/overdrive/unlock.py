@@ -234,13 +234,29 @@ def _log(message):
         pass
 
 
-def pam_main():
-    """pam_exec ... expose_authtok: the typed text arrives on stdin, the user in PAM_USER. Exit 0 lets the user in."""
+def was_code(user, token, store=STORE):
+    """True when token has the shape of the code the user has (a wrong code, already counted by check): the screen then
+    stops there, without trying it as a password and without PAM's two-second delay after a wrong password. A password of
+    the same shape (only digits, as long as a PIN) is never tried as a password while a code is set."""
+    try:
+        with open(os.path.join(_user_dir(user, store), "secret")) as f:
+            kind = json.load(f)["kind"]
+    except (OSError, ValueError, KeyError, TypeError):
+        return False
+    return len(token) <= LONGEST and valid(kind, token)
+
+
+def pam_main(argv=None):
+    """pam_exec ... expose_authtok: the typed text arrives on stdin, the user in PAM_USER. Exit 0 lets the user in.
+    With --was-code (the second line, after a refusal): exit 0 when the text was a wrong code, which ends the stack."""
+    argv = sys.argv[1:] if argv is None else argv
     user = os.environ.get("PAM_USER", "")
     try:
         if os.getuid() != 0 and pwd.getpwuid(os.getuid()).pw_name != user:
             return 1                             # the lock screen of one user cannot try the code of another
         token = sys.stdin.buffer.read(4096).rstrip(b"\0").decode("utf-8", "replace")
+        if argv == ["--was-code"]:
+            return 0 if was_code(user, token) else 1
         if check(user, token):
             # an unlock that leaves a trace: with the "screen unlocked" line of overdrive-osk-guard, every unlock can be told apart
             # (code here, password otherwise)

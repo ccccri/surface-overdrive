@@ -71,6 +71,16 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                     // The other items next to the pad (the media controls of the lock screen, a message) are counted
                     // too: left out, they spilled over the action buttons (2026-10-28)
                     const inner = overdrivePadSlot.parent, box = inner.parent
+                    // A message (Caps Lock, face not recognized, a failed login) counts as one line whatever it says, and never
+                    // takes more: counted as it was, each new message made the keys or dots smaller and the next one bigger
+                    // again (owner, 2026-12-10)
+                    const natural = c => {
+                        if (c.wrapMode === undefined || c.lineCount === undefined || c.text === undefined) return c.implicitHeight
+                        c.maximumLineCount = 1
+                        c.elide = Text.ElideRight
+                        const line = c.lineCount > 0 ? c.implicitHeight / c.lineCount : c.implicitHeight
+                        return Math.ceil(line)
+                    }
                     const others = () => {
                         let h = 0
                         for (let i = 0; i < inner.children.length; i++) {
@@ -78,7 +88,7 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                             // the natural height: the height a layout gives them can depend on the pad itself (Plasma
                             // 6.8 put a session button in this column, and its height through the pad's room made the
                             // login screen lay itself out again forever: a whole core busy and no touch)
-                            if (c !== overdrivePadSlot && c.visible && c.implicitHeight > 0) h += c.implicitHeight + inner.spacing
+                            if (c !== overdrivePadSlot && c.visible && c.implicitHeight > 0) h += natural(c) + inner.spacing
                         }
                         return h
                     }
@@ -99,7 +109,7 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                         for (let i = 0; i < prompts.children.length; i++) {
                             const c = prompts.children[i]
                             if (c === box || !c.visible || c.implicitHeight <= 0) continue
-                            h += c.implicitHeight; n++
+                            h += natural(c); n++
                         }
                         return h + n * prompts.spacing
                     }
@@ -147,6 +157,10 @@ TARGETS = {
              "    readonly property alias mainPasswordBox: passwordBox\n"
              "    %s the PIN or pattern pad is in use (the lock screen hides its keyboard button then, see lockscreen-footer)\n"
              "    readonly property bool overdrivePadActive: overdrivePad.padActive\n" % MARK),
+            # Gaze answers through the lock screen's fingerprint stack, so Plasma offered a fingerprint reader the Surface has
+            # not; the owner wants no line there at all (2026-12-10): face unlock works without being told
+            ("        kind: ScreenLocker.Authenticator.Fingerprint\n",
+             "        kind: ScreenLocker.Authenticator.Fingerprint\n        visible: false %s no fingerprint reader; face unlock needs no hint\n" % MARK),
             ("    component FailableLabel : PlasmaComponents3.Label {\n",
              LOADER % dict(mark=MARK, pad=PAD, user='""', users="sessionManager.userList", login="sessionManager.startLogin()",
                            auth="authenticator",

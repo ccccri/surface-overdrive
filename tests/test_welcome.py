@@ -45,7 +45,9 @@ class WelcomeTest(unittest.TestCase):
         rules.read(path)
         names = rules["General"]["rules"].split(",")
         self.assertEqual(int(rules["General"]["count"]), len(names))
-        rule = rules[names[0]]
+        rule = rules["surface-overdrive-welcome"]
+        polkit = rules["surface-overdrive-polkit"]
+        self.assertEqual((polkit["minsize"], polkit["minsizerule"]), ("640,300", "2"))
         self.assertEqual(rule["wmclass"], "plasma-welcome")
         for key in ("maximizehoriz", "maximizevert"):
             self.assertEqual(rule[key], "true")

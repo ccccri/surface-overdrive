@@ -83,7 +83,7 @@ ColumnLayout {
     // Height the screen has for the pad (from under the name of the user to above its actions); 0 when it does not say. The keys or
     // dots are made as big as that allows, within reasonable bounds.
     property real room: 0
-    readonly property real overhead: nameLabel.implicitHeight + shaken.spacing
+    readonly property real overhead: nameLabel.visible ? nameLabel.implicitHeight + shaken.spacing : 0
     readonly property real smallest: Kirigami.Units.gridUnit * 2.4
     // never wider than four fifths of the screen (a phone held upright), and keys not bigger than a thumb needs
     readonly property real screenWidth: Window.window ? Window.window.width : Kirigami.Units.gridUnit * 40
@@ -95,7 +95,7 @@ ColumnLayout {
     readonly property bool wide: room > 0 && mode === "pin" && pinPadProbe.keyFor(room - overhead) < smallest
     QtObject {
         id: pinPadProbe
-        function keyFor(h) { return (h - Kirigami.Units.gridUnit - Kirigami.Units.largeSpacing) / (4 + 3 * 0.22) }
+        function keyFor(h) { return (h - Kirigami.Units.gridUnit - Kirigami.Units.largeSpacing) / (4 + 3 * pinPad.gapRatio) }
     }
 
     SequentialAnimation {
@@ -119,7 +119,8 @@ ColumnLayout {
             PlasmaComponents3.Label {
                 id: nameLabel
                 Layout.alignment: Qt.AlignHCenter
-                visible: pad.displayName.length > 0
+                // not shown: the date and time above say whose screen it is, and the name took the pad's room (owner, 2026-12-10)
+                visible: false
                 text: pad.displayName
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize + 4
                 textFormat: Text.PlainText
@@ -127,6 +128,8 @@ ColumnLayout {
             PinPad {
                 id: pinPad
                 visible: pad.mode === "pin"
+                // held sideways the height is what limits the keys: tighter rows make them bigger (owner, 2026-12-10)
+                gapRatio: pad.screenWidth > (Window.window ? Window.window.height : 0) ? 0.14 : 0.22
                 code: pad.code
                 key: pad.key
                 wide: pad.wide
@@ -177,7 +180,8 @@ ColumnLayout {
         Layout.alignment: Qt.AlignHCenter
         visible: !pad.blocked && !pad.active
         text: pad.mode === "pin" ? "Use PIN" : "Use Pattern"
-        icon.name: pad.mode === "pin" ? "input-dialpad-symbolic" : "view-grid-symbolic"
+        // nine dots, as the pattern (Breeze's grid icon has sixteen)
+        icon.name: pad.mode === "pin" ? "input-dialpad-symbolic" : "overdrive-pattern-symbolic"
         onClicked: pad.toggle()
     }
     // with the pad: "Use Password" sits in the bottom row of the screen, between its keyboard button and the battery, so that the

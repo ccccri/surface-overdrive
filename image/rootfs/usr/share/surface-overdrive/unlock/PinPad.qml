@@ -16,13 +16,17 @@ ColumnLayout {
     property bool wide: false
     // digits of the PIN when known: it is tried as soon as the last one is typed, and there is no Enter key
     property int length: 0
+    // the Enter key next to 0; a page with its own "Next" button turns it off
+    property bool goKey: true
     readonly property int longest: length > 0 ? length : 12
     // the room between keys grows with them, as on a phone: about a fifth of a key
-    readonly property real gap: Math.round(key * 0.22)
+    // (less room between keys when the pad is short of height, so that the keys themselves can be bigger)
+    property real gapRatio: 0.22
+    readonly property real gap: Math.round(key * gapRatio)
     // height of the whole pad for a key size, and the key size that fills a height (used to make the pad as big as the screen allows)
     readonly property int rows: wide ? 3 : 4
-    function heightFor(k) { return Kirigami.Units.gridUnit + spacing + rows * k + (rows - 1) * Math.round(k * 0.22) }
-    function keyFor(h) { return (h - Kirigami.Units.gridUnit - spacing) / (rows + (rows - 1) * 0.22) }
+    function heightFor(k) { return Kirigami.Units.gridUnit + spacing + rows * k + (rows - 1) * Math.round(k * gapRatio) }
+    function keyFor(h) { return (h - Kirigami.Units.gridUnit - spacing) / (rows + (rows - 1) * gapRatio) }
 
     signal edited(string code)
     signal submit()
@@ -65,13 +69,27 @@ ColumnLayout {
                 width: pin.key
                 height: pin.key
                 enabled: modelData !== "go" || pin.code.length >= 4
-                visible: modelData !== "go" || pin.length === 0
+                visible: modelData !== "go" || (pin.length === 0 && pin.goKey)
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData === "back" ? "Delete" : modelData === "go" ? "Done" : modelData
+                // a key lights up at once under the finger and fades out after it, and gives a little, like a real button
                 background: Rectangle {
                     radius: width / 2
                     color: Kirigami.Theme.textColor
-                    opacity: keyButton.pressed ? 0.3 : keyButton.digit ? 0.12 : 0
+                    opacity: keyButton.pressed ? 0.45 : keyButton.digit ? 0.12 : 0
+                    Behavior on opacity {
+                        enabled: !keyButton.pressed
+                        NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                    }
+                }
+                // down quickly, back up with a little spring past the rest size (owner: "un pochettino più molleggiante")
+                scale: pressed ? 0.9 : 1
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: keyButton.pressed ? 60 : 280
+                        easing.type: keyButton.pressed ? Easing.OutQuad : Easing.OutBack
+                        easing.overshoot: 2.2
+                    }
                 }
                 contentItem: Item {
                     QQC2.Label {
@@ -90,7 +108,8 @@ ColumnLayout {
                                 : (keyButton.LayoutMirroring.enabled ? "go-previous" : "go-next")
                     }
                 }
-                onClicked: {
+                // on touch, not on release: the digit is there as the finger lands
+                onPressed: {
                     if (modelData === "back") pin.erase()
                     else if (modelData === "go") pin.submit()
                     else pin.type(modelData)

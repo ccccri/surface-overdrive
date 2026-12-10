@@ -246,7 +246,23 @@ Kirigami.Page {
         focus: true
         closePolicy: QQC2.Popup.CloseOnEscape | QQC2.Popup.CloseOnPressOutside
         title: kind === "pin" ? "Choose a PIN" : "Choose a Pattern"
-        standardButtons: QQC2.Dialog.Cancel
+        // "Next" next to Cancel, where a button to go on is looked for (owner, 2026-12-10: the arrow by the 0 was not found);
+        // the second time the PIN is taken at its last digit, as on the lock screen
+        footer: QQC2.DialogButtonBox {
+            QQC2.Button {
+                text: "Next"
+                icon.name: "go-next"
+                visible: setup.kind === "pin" && !setup.again
+                enabled: setup.code.length >= 4
+                QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.ActionRole
+                onClicked: setup.done(setup.code)
+            }
+            QQC2.Button {
+                text: "Cancel"
+                icon.name: "dialog-cancel"
+                QQC2.DialogButtonBox.buttonRole: QQC2.DialogButtonBox.RejectRole
+            }
+        }
         padding: Kirigami.Units.largeSpacing * 2
 
         contentItem: ColumnLayout {
@@ -282,6 +298,7 @@ Kirigami.Page {
                 visible: setup.kind === "pin"
                 key: setup.key
                 code: setup.code
+                goKey: false
                 // the second time the length is known: the PIN is taken at its last digit, as on the lock screen
                 length: setup.again ? setup.first.length : 0
                 onEdited: code => { setup.code = code; if (code.length > 0) setup.problem = "" }
