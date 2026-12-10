@@ -20,6 +20,22 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Enrollment: front camera picture with face marks, on beta/enroll-rgb-preview (T-23)
+**Request:** the owner gives up on a drawn/3D face (all ugly): keep a version with the live infrared picture, and try the colour camera without noticeable
+lag, with the recognized face marked (box/landmarks) as feedback. They are reinstalling the tablet from scratch (Fedora 45, then our image) to test a
+clean install; the tablet is unreachable until they reconnect it.
+**Done (branch `beta/enroll-rgb-preview`, commit 189671e, NOT on main):** gazed patch items 5-6: `GAZE_SURFACE_ENROLL_PREVIEW_RGB` (gazed drop-in) makes the front
+camera enrollment's picture when only IR is configured; it runs the IR models' detector for the pose, at a held pose closes, the IR thread takes one lit
+frame, releases the camera (flag `ir_released`) before the recognizer, the front camera reopens; step done on the IR capture alone; no RGB template. The
+preview draws corner brackets + 5 landmarks (green when usable) in every loop (`detect_pose`, `with_face_marks`). KCM: camera picture always, pulsing
+arrow over it from `enrollPromptId`; the 3D guide, mesh and `tools/dev/head_mesh.py` removed, qt6-qtquick3d no longer installed by name.
+Without the variable (or on main) the infrared picture shows, now also with marks only on the branch.
+**Verified:** unit tests; gazed and KCM built in fedora:45 without warnings; the patch applies to clean v0.6.1. Nothing tried on the tablet.
+Test bundle kept on the PC: `~/Claude/so-build/so-deploy8` (gazed, KCM, runtime drop-in with the variable) — copy to the tablet's /var/tmp when it is back.
+**Not done / open:** the camera switch time per pose (expected a freeze of 1-2 s per pose, to measure); whether libcamera reopens cleanly 5 times in a row.
+main (and the image the owner reinstalls from) still has the rejected mannequin guide.
+**Next:** when the tablet is back: restore ssh, copy so-deploy8, owner runs it and enrolls; then merge the branch to main if good.
+
 ## 2026-12-08 — claude — Enrollment guide: CC0 mannequin bust instead of primitive shapes (T-23)
 **Request:** the owner did not install so-deploy6: the sphere head looked terrible. Find a decent mannequin head online (else draw a 2D Face ID-like face);
 for now only the 3D model.
