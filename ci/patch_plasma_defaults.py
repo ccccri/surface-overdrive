@@ -2,7 +2,7 @@
 """Defaults of Plasma that the owner chose, made in the image build.
 
   panel   The panel of a new desktop: at the bottom, centred, out of the way of windows (dodge windows), translucent and
-          floating, and without the virtual desktop pager (with a fullscreen app on a desktop of its own it showed two
+          floating, with a launcher tall enough not to scroll its categories, and without the virtual desktop pager (with a fullscreen app on a desktop of its own it showed two
           boxes next to the launcher, and a touch on the wrong one moved the app's window to desktop 1). Appended to Plasma's default panel template, which every global theme loads, so it also applies when the
           desktop layout is reset from the global theme.
   noface  No user picture on the lock screen, the login screen and the shutdown screen: the name stays, in the same place. The
@@ -38,6 +38,14 @@ panel.opacity = "translucent"
 panel.floating = true
 
 """ % MARK
+
+# Kickoff's own height (509) left its category list a few pixels too short on the tablet: a scroll bar with nothing to scroll
+# (owner, 2026-12-10). 528 measured on the tablet's screen; currentConfigGroup [] is the widget's top group, where Kickoff keeps it.
+KICKOFF_HEIGHT = 528
+KICKOFF_LINES = """
+%s the launcher tall enough that its category list does not scroll
+kickoff.currentConfigGroup = []
+kickoff.writeConfig("popupHeight", %d)""" % (MARK, KICKOFF_HEIGHT)
 
 WALLPAPER_GRID = "/usr/share/plasma/wallpapers/org.kde.image/contents/ui/ThumbnailsComponent.qml"
 WALLPAPER_ANCHOR = "    KCM.SettingHighlighter {\n        target: wallpapersGrid\n"
@@ -93,7 +101,7 @@ def patch_panel(text):
         return text
     if text.count(PANEL_ANCHOR) != 1:
         return None
-    text = text.replace(PANEL_ANCHOR, PANEL_LINES + PANEL_ANCHOR)
+    text = text.replace(PANEL_ANCHOR, PANEL_LINES + "var kickoff = " + PANEL_ANCHOR + KICKOFF_LINES)
     if text.count(PAGER) == 1:
         text = text.replace(PAGER, NO_PAGER)
     return text

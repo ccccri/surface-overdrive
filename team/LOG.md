@@ -20,6 +20,13 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Launcher tall enough not to scroll its categories
+**Request:** the owner: the Welcome Center now fits (KWin rule tried by them: good). The launcher (Kickoff) shows a scroll bar for a few pixels at its default size; make it just tall enough.
+**Done:** `ci/patch_plasma_defaults.py panel`: the default panel template now sets Kickoff's `popupHeight` to 528 (Kickoff's own: 509) for new desktops; unit test.
+On the owner's desktop the same value was written live with plasmashell's scripting (`currentConfigGroup = []`, `writeConfig("popupHeight", 528)`).
+528 comes from a screenshot at 509 (category list about 10 logical px short), **not seen at 528**: opening the launcher over D-Bus for a screenshot worked
+once and then did not; the owner should look. Screenshots deleted.
+
 ## 2026-12-10 — claude — Welcome Center maximized; corrections to the reinstall review (T-23)
 **Request:** the owner pointed out what the previous review missed: the Welcome Center window is cut with a scroll bar, `sudo` asked for the password instead
 of the face, and the installer recording was not seen to the end.
