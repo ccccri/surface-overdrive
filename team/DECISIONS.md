@@ -126,3 +126,7 @@ already decided alone in the dark, so the front camera added time, not a higher 
 detector (23 ms), "maximum"'s recognizer w600k_r50 (649 ms), threshold 0.6, infrared liveness model, attention, TPM. The owner wanted the front camera as a
 picture to centre the face during enrollment: not possible while the infrared camera streams; the preview is the infrared one, large and full frame.
 
+**D-034 · 2026-12-10 · Owner — Face unlock also for sudo and the administrator prompts (polkit).** Until now the switch put Gaze only on the lock and login
+screens; sudo and polkit kept the password alone, a choice of the agent never put to the owner. The owner wants the face there too, the password still
+offered after it. Our own block (faillock preauth, then `pam_gaze.so` with `[success=done default=ignore]`) goes before the first auth line of
+`/etc/pam.d/sudo` and of `/etc/pam.d/polkit-1` (copied from `/usr/lib/pam.d` and removed again when off), and is made anew at each start of gazed.

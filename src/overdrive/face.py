@@ -3,7 +3,8 @@
 Off until the owner turns it on, with the switch at the top of Gaze's page in System Settings (ci/patch_gaze.py kcm) or
 `overdrivectl face on`. "On" sets Gaze up for the Surface
 (SETTINGS), starts its daemon and puts it on Plasma's lock and login screens with Gaze's own tool (gaze-kde-pam, which can
-take it all back); the password and the PIN or pattern keep working, and sudo and polkit are never touched.
+take it all back), and on sudo and the administrator prompts (polkit) with a block of our own (the owner, 2026-12-10); the
+password and the PIN or pattern keep working everywhere.
 
 The infrared bridge (overdrive-irbridge) runs whether face unlock is on or not: it also gives every app an infrared camera.
 """
@@ -56,6 +57,87 @@ ON = (("systemctl", "enable", DAEMON_SERVICE),
 OFF = ((PAM_TOOL, "disable-login"),
        (PAM_TOOL, "disable"),
        ("systemctl", "disable", "--now", DAEMON_SERVICE))
+
+
+# sudo and the administrator prompts: Gaze first, the password stack after it. The faillock check comes first so a locked
+# account stays locked. polkit reads its stack at each prompt, so nothing needs a restart.
+ADMIN_STACKS = ("sudo", "polkit-1")
+PAM_DIR = "/etc/pam.d"
+VENDOR_PAM_DIR = "/usr/lib/pam.d"
+ADMIN_BEGIN = "# BEGIN surface-overdrive gaze (removed by: overdrivectl face off)"
+ADMIN_END = "# END surface-overdrive gaze"
+ADMIN_BLOCK = (ADMIN_BEGIN + "\n"
+               "-auth       requisite                                    pam_faillock.so    preauth\n"
+               "-auth       [success=done default=ignore]                pam_gaze.so\n" + ADMIN_END + "\n")
+# a stack copied from /usr/lib/pam.d by us: removed again when face unlock goes off, so that updates reach it
+ADMIN_COPIED = "/etc/gaze/surface-overdrive-copied-%s"
+
+
+def without_admin_block(text):
+    """The stack without our block (and unchanged when it has none)."""
+    lines, out, inside = text.splitlines(keepends=True), [], False
+    for line in lines:
+        if line.rstrip("\n") == ADMIN_BEGIN:
+            inside = True
+        elif inside and line.rstrip("\n") == ADMIN_END:
+            inside = False
+        elif not inside:
+            out.append(line)
+    return "".join(out)
+
+
+def with_admin_block(text):
+    """Our block right before the first auth line; ValueError when the stack has none."""
+    lines = without_admin_block(text).splitlines(keepends=True)
+    for i, line in enumerate(lines):
+        if line.split()[:1] in (["auth"], ["-auth"]):
+            return "".join(lines[:i]) + ADMIN_BLOCK + "".join(lines[i:])
+    raise ValueError("no auth line")
+
+
+def _read(path):
+    with open(path) as f:
+        return f.read()
+
+
+def _write(path, text):
+    tmp = path + ".overdrive-new"
+    with open(tmp, "w") as f:
+        f.write(text)
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, path)
+
+
+def admin_on(pam_dir=PAM_DIR, vendor=VENDOR_PAM_DIR, copied=ADMIN_COPIED, exists=os.path.exists, read=_read,
+             write=_write):
+    """Gaze on sudo and polkit. A stack only in /usr/lib is copied to /etc (and remembered); raises OSError/ValueError."""
+    for name in ADMIN_STACKS:
+        path = os.path.join(pam_dir, name)
+        if not exists(path) or exists(copied % name):
+            write(copied % name, "")
+            text = read(os.path.join(vendor, name))
+        else:
+            text = read(path)
+        write(path, with_admin_block(text))
+
+
+def admin_off(pam_dir=PAM_DIR, copied=ADMIN_COPIED, exists=os.path.exists, read=_read, write=_write, remove=os.remove):
+    """Our block out of sudo and polkit, our copies removed. Returns what failed."""
+    failed = []
+    for name in ADMIN_STACKS:
+        path = os.path.join(pam_dir, name)
+        try:
+            if exists(copied % name):
+                if exists(path):
+                    remove(path)
+                remove(copied % name)
+            elif exists(path):
+                text = read(path)
+                if ADMIN_BEGIN in text:
+                    write(path, without_admin_block(text))
+        except OSError as e:
+            failed.append("%s: %s" % (path, e))
+    return failed
 
 
 def _run(args):
@@ -155,12 +237,12 @@ def status(run=_run, exists=os.path.exists, bridge=bridge_state):
             "led": bridge().get("led", "")}
 
 
-def disable(run=_run):
+def disable(run=_run, admin=admin_off):
     """Every step is tried; returns the ones that failed."""
-    return [" ".join(step) for step in OFF if run(step).returncode != 0]
+    return admin() + [" ".join(step) for step in OFF if run(step).returncode != 0]
 
 
-def enable(run=_run, exists=os.path.exists, setup=configure):
+def enable(run=_run, exists=os.path.exists, setup=configure, admin=admin_on, admin_back=admin_off):
     """Turn face unlock on, or leave it off: raises RuntimeError after taking back what was done."""
     if not exists(DAEMON):
         raise RuntimeError("Gaze is not in this image")
@@ -171,11 +253,16 @@ def enable(run=_run, exists=os.path.exists, setup=configure):
     for step in ON:
         done = run(step)
         if done.returncode != 0:
-            disable(run)
+            disable(run, admin_back)
             raise RuntimeError("%s failed: %s" % (" ".join(step), (done.stderr or done.stdout).strip()))
+    try:
+        admin()
+    except (OSError, ValueError) as e:
+        disable(run, admin_back)
+        raise RuntimeError("cannot put Gaze on sudo and polkit: %s" % e) from e
 
 
-def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=configure):
+def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=configure, admin=admin_on):
     """At each start of gazed (ExecStartPre, as root). Settings of a newer image are applied once. And Plasma's login stack
     ships in /usr while Gaze edits a copy of it in /etc, which would hide every later change an update brings: the copy is
     made anew from the current file. Returns the steps that failed."""
@@ -187,6 +274,10 @@ def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=con
             failed.append("settings: %s" % e)
     if exists(LOGIN_FLAG):
         failed += [" ".join(step) for step in (OFF[0], ON[3]) if run(step).returncode != 0]
+        try:
+            admin()             # our copy of polkit's stack made anew too, and sudo's after a package update
+        except (OSError, ValueError) as e:
+            failed.append("sudo/polkit: %s" % e)
     return failed
 
 

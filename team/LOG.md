@@ -20,6 +20,20 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Face unlock on sudo and polkit (D-034); slow unlock measured; pad shrink and fingerprint text found
+**Request:** the owner: face for sudo and admin prompts; then: face unlock is too slow (PIN is quicker), the PIN pad / pattern dots get smaller at random
+(e.g. at login after a logout), and the lock screen says "(or scan your fingerprint on the reader)".
+**Done and tried on the tablet:** `face.py` puts our block (faillock preauth, pam_gaze) in `/etc/pam.d/sudo` and a copy of `polkit-1` (test install
+`/var/tmp/so-admin.sh`); the owner's `sudo ls` in Konsole passed by face (3.8 s) once my ssh connection was closed: Gaze refuses elevation by face while
+the user has any remote session (`user_remote=true`), my ssh ControlMaster counts. Committed. Polkit prompt by face not yet seen.
+**Found (read and measured from the journal):** unlock takes 3.8-5.4 s: each IR frame runs the large recognizer (649 ms) and Gaze wants 6 liveness frames and
+3 attentive ones. The pad shrink: `ci/patch_unlock_pad.py` gives the pad the height left by the messages, so every message (Gaze's prompts, failed tries,
+the fingerprint line) changed the key size. The fingerprint line is plasma-desktop's lockscreen `MainBlock.qml` FailableLabel (Gaze answers through
+kde-fingerprint).
+**In the working tree, NOT committed, NOT tried:** `ci/patch_unlock_pad.py`: messages count as two lines whatever they say (and are capped at two), the
+fingerprint line reads "(or look at the screen)"; tests. Test install for the lock screen: `/var/tmp/so-lockfix.py` (dry run on a copy passed).
+**Next:** owner tries the lock screen fix; speed of face unlock (recognizer on one frame only, or the small recognizer: owner's choice).
+
 ## 2026-12-10 — claude — Launcher tall enough not to scroll its categories
 **Request:** the owner: the Welcome Center now fits (KWin rule tried by them: good). The launcher (Kickoff) shows a scroll bar for a few pixels at its default size; make it just tall enough.
 **Done:** `ci/patch_plasma_defaults.py panel`: the default panel template now sets Kickoff's `popupHeight` to 528 (Kickoff's own: 509) for new desktops; unit test.

@@ -2,6 +2,12 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-10
+
+- **Face unlock for sudo and the administrator prompts** too, when it is on: the face first, the password after it (D-034). Not yet verified.
+- **Welcome Center opens maximized**: at its own size our pages did not fit the Surface's screen and showed a scroll bar. Verified (by the owner).
+- **The launcher is a little taller** (528 instead of 509), so its list of categories no longer scrolls for a few pixels. Not yet verified.
+
 ## 2026-12-08
 
 - **Face unlock with the infrared camera alone**, as Windows Hello does, with Gaze's large recognizer (the "maximum" one) and threshold 0.6, the infrared
