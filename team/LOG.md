@@ -20,6 +20,18 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — PIN/pattern pad: bigger and stable, key feedback, no wait after a wrong code (unfinished, NOT committed)
+**Request:** the owner tried so-lockfix: the pad no longer changes size but is small, and the PIN pad went to the wide layout (0 at the side). Wants big keys
+and dots as before, no "(or look at the screen)" line, no user name (or above), a nine-dot icon on "Use Pattern" (was Breeze's 4x4 grid), no long wait after
+a wrong PIN/pattern, iPhone-like key feedback, smoother pattern. Also queued: Screen Locking page confirm button next to Cancel; polkit dialog too short
+with Gaze's message (buttons pushed out); faster face unlock: the large recognizer on one frame, and later an optional "unlock on one frame with the small
+model, keep checking for a few seconds after" mode.
+**In the working tree (tests pass, QML syntax checked, NOT tried):** messages count as one line (two made the pad small and wide); the fingerprint
+FailableLabel hidden; name label hidden; `overdrive-pattern-symbolic` icon (hicolor); PinPad keys light at once, fade out, shrink a little, type on press;
+pattern dots pop and send a ring; `unlock-check --was-code` + a `[success=die]` PAM line end a wrong code before password-auth (no 2 s pam_faildelay).
+Test bundle `/var/tmp/so-pad/apply.py` (sudo; /usr part gone at restart, /etc/pam.d/kde keeps the line).
+**Next:** owner tries so-pad; then commit; then KCM confirm button, polkit dialog height, face speed.
+
 ## 2026-12-10 — claude — Face unlock on sudo and polkit (D-034); slow unlock measured; pad shrink and fingerprint text found
 **Request:** the owner: face for sudo and admin prompts; then: face unlock is too slow (PIN is quicker), the PIN pad / pattern dots get smaller at random
 (e.g. at login after a logout), and the lock screen says "(or scan your fingerprint on the reader)".
