@@ -71,7 +71,7 @@ class KcmPatchTest(unittest.TestCase):
         self.assertLess(qml.index("refreshSurfaceFace()"), qml.index('title: i18n("Enrolled Faces")'))
         self.assertLess(qml.index("header: ColumnLayout"), qml.index("kcm.setSurfaceFace(checked)"))
         self.assertIn("gridUnit * 50", qml)                                 # a wide dialog
-        self.assertIn("* 0.44))", qml)                                      # that fits the tablet's screen without scrolling
+        self.assertIn("Layout.preferredHeight: Math.round(width / enrollDialog.overdriveAspect)", qml)                                      # that fits the tablet's screen without scrolling
         self.assertIn("source: kcm.preview", qml)                            # the camera's picture
         self.assertIn('pose === "look-left" ? "go-previous-symbolic"', qml)  # an arrow over it
         self.assertIn("m_promptId = id;", out["gazekcm.cpp"])

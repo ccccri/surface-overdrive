@@ -140,8 +140,11 @@ KCM_REPLACE = (
     ("ui/main.qml",
      """        preferredWidth: Kirigami.Units.gridUnit * 22
 """,
-     """        // %s: wide (it was 22 units); the height is what limits it on the tablet's screen (1242x828 at 145%%)
-        preferredWidth: Math.min(Kirigami.Units.gridUnit * 50, (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2)
+     """        // %s: as wide as the picture can be when it is 0.5 of the window high, so that the picture fills the dialog's width
+        // with no black bars (owner, 2026-12-10); never wider than the window (the tablet's screen is 1242x828 at 145%%)
+        readonly property real overdriveAspect: previewImage.implicitHeight > 0 ? previewImage.implicitWidth / previewImage.implicitHeight : 4 / 3
+        preferredWidth: Math.min(Kirigami.Units.gridUnit * 50, (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2,
+                                 Math.round((parent ? parent.height : 750) * 0.5 * overdriveAspect) + Kirigami.Units.gridUnit * 2)
 """ % KCM_MARK),
     ("ui/main.qml",
      """            Rectangle {
@@ -166,11 +169,11 @@ KCM_REPLACE = (
             }
 """,
      """            Rectangle {
-                // %s: across the whole dialog, 0.44 of the window high (0.66 made the dialog scroll on the tablet). The
-                // picture comes from the front camera (gazed marks the face on it); an arrow shows which way to turn
+                // %s: across the whole dialog and exactly as high as the picture's shape asks: no black bars (the dialog's
+                // width is chosen from the window's height above). The picture comes from the front camera (gazed marks the
+                // face on it); an arrow shows which way to turn
                 Layout.fillWidth: true
-                Layout.preferredHeight: Math.round(Math.max(Kirigami.Units.gridUnit * 10,
-                                                            (enrollDialog.parent ? enrollDialog.parent.height : 750) * 0.44))
+                Layout.preferredHeight: Math.round(width / enrollDialog.overdriveAspect)
                 visible: enrollDialog.started
                 color: "black"
                 radius: Kirigami.Units.cornerRadius
