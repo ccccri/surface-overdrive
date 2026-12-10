@@ -6,8 +6,8 @@
 # forced wider (rule 2) and the size applied when it opens (rule 3), 640 x 245: the message, the field and the buttons with no empty space (320 left a
 # blank third, owner 2026-12-10).
 [General]
-count=2
-rules=surface-overdrive-welcome,surface-overdrive-polkit
+count=3
+rules=surface-overdrive-welcome,surface-overdrive-polkit,surface-overdrive-kcmshell
 
 [surface-overdrive-welcome]
 Description=Surface Overdrive: Welcome Center fills the screen
@@ -28,3 +28,14 @@ maxsize=1240,820
 maxsizerule=2
 size=640,245
 sizerule=3
+
+# A settings page opened on its own (kcmshell6, e.g. "Gaze Settings"; its window class is the page, kcm_gaze) opens maximized like System Settings: in its small window
+# the face enrollment picture was small (owner, 2026-12-10). Rule 3 = apply initially.
+[surface-overdrive-kcmshell]
+Description=Surface Overdrive: settings pages opened alone fill the screen
+wmclass=kcm_
+wmclassmatch=2
+maximizehoriz=true
+maximizehorizrule=3
+maximizevert=true
+maximizevertrule=3
