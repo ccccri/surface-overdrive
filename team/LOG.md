@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Clean reinstall of the tablet checked (T-23)
+**Done:** the owner wiped the tablet, installed Fedora 45 and our installer (image 45.20261209.0). ssh had to be re-enabled by hand (`sudo systemctl enable --now sshd`:
+a fresh install has sshd off and the image does not turn it on), then `ssh-copy-id`; the tablet's address changed (PC's ssh alias updated, old host key removed).
+Read the owner's three screen recordings: installer download (only the first ~10% recorded; cosmetic ghosting of the art while the Konsole window is resized),
+Welcome Center pages, Screen Locking page, `gaze doctor` (0 errors, 3 warnings: sudo/polkit PAM without Gaze, state storage not encrypted; expected while
+face unlock is off). On the tablet: `overdrivectl status` overall ok, no failed units, gaze 0.6.1 installed. Copied the recordings only to look, then deleted them.
+Bundle so-deploy8 copied to /var/tmp (not run yet; Discover's notifier was running an rpm-ostree update check).
+
 ## 2026-12-10 — claude — Enrollment: front camera picture with face marks, on beta/enroll-rgb-preview (T-23)
 **Request:** the owner gives up on a drawn/3D face (all ugly): keep a version with the live infrared picture, and try the colour camera without noticeable
 lag, with the recognized face marked (box/landmarks) as feedback. They are reinstalling the tablet from scratch (Fedora 45, then our image) to test a
