@@ -84,7 +84,7 @@ void GazeKcm::setSurfaceFace(bool on)
             visible: kcm.surfaceFace.installed === true
             QQC2.Switch {
                 Layout.fillWidth: true
-                text: i18n("Unlock the lock and login screens with your face")
+                text: i18n("Unlock with your face: lock and login screens, sudo, administrator prompts")
                 enabled: kcm.surfaceFace.busy !== true
                 checked: kcm.surfaceFace.enabled === true
                 onToggled: {
@@ -140,11 +140,11 @@ KCM_REPLACE = (
     ("ui/main.qml",
      """        preferredWidth: Kirigami.Units.gridUnit * 22
 """,
-     """        // %s: as wide as the picture can be when it is 0.5 of the window high, so that the picture fills the dialog's width
+     """        // %s: as wide as the picture can be when it is 0.44 of the window high (more made the dialog scroll), so that the picture fills the dialog's width
         // with no black bars (owner, 2026-12-10); never wider than the window (the tablet's screen is 1242x828 at 145%%)
         readonly property real overdriveAspect: previewImage.implicitHeight > 0 ? previewImage.implicitWidth / previewImage.implicitHeight : 4 / 3
         preferredWidth: Math.min(Kirigami.Units.gridUnit * 50, (parent ? parent.width : 1200) - Kirigami.Units.gridUnit * 2,
-                                 Math.round((parent ? parent.height : 750) * 0.5 * overdriveAspect) + Kirigami.Units.gridUnit * 2)
+                                 Math.round((parent ? parent.height : 750) * 0.44 * overdriveAspect) + Kirigami.Units.gridUnit * 2)
 """ % KCM_MARK),
     ("ui/main.qml",
      """            Rectangle {
