@@ -4,6 +4,14 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-10
 
+- **Screen recordings in MP4** (Spectacle): the graphics chip encodes H.264 at 4.5x real time on the tablet; the old default,
+  WebM, was encoded by the processor, fell behind after about 20 s and then recorded nothing but kept the file growing.
+  Measured on the tablet (encoders); a whole recording not yet made.
+- **The white camera light with infrared is still off:** the kernel refuses the switch ("Device or resource busy", seen on the
+  tablet). The bridge now keeps it on 2.5 s between two poses for the day it can switch it; a kernel change is needed first.
+- **sudo over ssh skips face unlock** instead of printing "Please look at the camera" and then refusing (Gaze never accepts a face
+  over ssh). Tried on the tablet: the check tells an ssh session from a local one; sudo itself over ssh not yet.
+- **The floating on-screen keyboard stays bright** behind a password dialog, as the docked one does. Not yet verified.
 - **Face unlock for sudo and the administrator prompts** too, when it is on: the face first, the password after it (D-034). Not yet verified.
 - **Welcome Center opens maximized**: at its own size our pages did not fit the Surface's screen and showed a scroll bar. Verified (by the owner).
 - **PIN and pattern pad**: bigger and always the same size (messages take one fixed line, the user name and the fingerprint hint are gone),

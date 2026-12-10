@@ -60,6 +60,7 @@
 /* the white light by the front camera: the kernel lights it while the front camera streams; this program while the infrared
  * one does, so that every camera use shows (owner, 2026-12-08). The two cameras never stream together. */
 #define PRIVACY_LED "/sys/class/leds/INT33BE_00::privacy_led/brightness"
+#define PRIVACY_HOLD_S 2.5
 #define LED_CURRENT 9        /* 292 mA, in 32.5 mA steps; 6 (195 mA) looked dimmer than under Windows (owner, 2026-12-08). The
                                 LED's own rating is not known: raise in small steps only */
 #define PULSE_LINES 0x0118
@@ -329,6 +330,7 @@ static void set_exposure(int fd, int exposure, int gain)
 struct camera {
     struct graph graph;
     int video, sensor, exposure, gain, dark, led_failed, privacy;
+    double privacy_off_at; /* the white light goes out then, unless the camera started again (0: nothing pending) */
     unsigned frames;
     void *map[BUFFERS];
     size_t length[BUFFERS];
@@ -338,8 +340,11 @@ static void camera_stop(struct camera *c)
 {
     enum v4l2_buf_type type = V4L2_BUF_TYPE_VIDEO_CAPTURE_MPLANE;
     led_off();
-    if (c->privacy) /* only if lit here: after a failed start the front camera may be the one using it */
-        privacy_led(0);
+    /* only if lit here (after a failed start the front camera may be the one using it); and a little later: face enrollment
+     * hands the cameras back and forth at every pose, and the light going off and on each time flickered like a strobe
+     * (owner, 2026-12-10). The main loop puts it out after PRIVACY_HOLD_S unless the camera starts again. */
+    if (c->privacy)
+        c->privacy_off_at = now() + PRIVACY_HOLD_S;
     c->privacy = 0;
     if (c->video >= 0) {
         xioctl(c->video, VIDIOC_STREAMOFF, &type);
@@ -419,6 +424,7 @@ static int camera_start(struct camera *c)
         goto fail;
     }
     c->privacy = privacy_led(1) == 0;
+    c->privacy_off_at = 0;
     /* the LED comes after a frame without it (camera_frame), and after STREAMON: the sensor driver loads its register
      * table there */
     return 0;
@@ -577,12 +583,17 @@ int main(void)
     while (!quit) {
         struct pollfd fds[4] = { { .fd = sink, .events = POLLPRI }, { .fd = watch, .events = POLLIN },
                                  { .fd = cam.video, .events = POLLIN }, { .fd = app, .events = POLLPRI } };
-        if (poll(fds, 4, cam.video >= 0 ? 500 : -1) < 0) {
+        int timeout = cam.video >= 0 ? 500 : cam.privacy_off_at > 0 ? 250 : -1;
+        if (poll(fds, 4, timeout) < 0) {
             if (errno == EINTR)
                 continue;
             sys_say("poll");
             status = 1;
             break;
+        }
+        if (cam.privacy_off_at > 0 && cam.video < 0 && now() >= cam.privacy_off_at) {
+            privacy_led(0);
+            cam.privacy_off_at = 0;
         }
         if (fds[1].revents) {
             char events[1024];
@@ -644,6 +655,8 @@ int main(void)
         }
     }
     camera_stop(&cam);
+    if (cam.privacy_off_at > 0)
+        privacy_led(0);
     sink_blank(sink);
     if (app >= 0)
         sink_blank(app);

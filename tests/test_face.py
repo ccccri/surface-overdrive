@@ -138,6 +138,7 @@ class AdminStackTest(unittest.TestCase):
         text = face.with_admin_block(face.with_admin_block(SUDO))
         self.assertEqual(text.count("pam_gaze.so"), 1)
         self.assertLess(text.index("pam_faillock.so"), text.index("pam_gaze.so"))
+        self.assertLess(text.index("over-ssh"), text.index("pam_gaze.so"))      # skipped over ssh
         self.assertLess(text.index("pam_gaze.so"), text.index("auth       include"))
         self.assertEqual(face.without_admin_block(text), SUDO)
         with self.assertRaises(ValueError):
