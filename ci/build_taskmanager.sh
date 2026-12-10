@@ -37,4 +37,16 @@ so=$(find /build-tm-cmake -name 'org.kde.plasma.taskmanager.so' | head -1)
 [ -n "$so" ] || { echo "error: org.kde.plasma.taskmanager.so was not produced" >&2; exit 1; }
 strip --strip-debug "$so"
 install -Dm755 "$so" "$out/usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.taskmanager.so"
+
+# The panel containment, from the same tree: edit mode after the desktop's long hold (ci/patch_panel_hold.py)
+python3 "$here/patch_panel_hold.py" "$src" | tee /tmp/panel.log
+if grep -q '^patched' /tmp/panel.log; then
+    ninja -C /build-tm-cmake org.kde.panel
+    so=$(find /build-tm-cmake -name 'org.kde.panel.so' | head -1)
+    [ -n "$so" ] || { echo "error: org.kde.panel.so was not produced" >&2; exit 1; }
+    strip --strip-debug "$so"
+    install -Dm755 "$so" "$out/usr/lib64/qt6/plugins/plasma/applets/org.kde.panel.so"
+else
+    echo "warning: the panel keeps Qt's press-and-hold time for edit mode (Fedora's containment is used)"
+fi
 ls -la "$out/usr/lib64/qt6/plugins/plasma/applets/"

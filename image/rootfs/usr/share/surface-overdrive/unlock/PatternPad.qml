@@ -70,7 +70,7 @@ Item {
             required property int index
             readonly property bool on: pattern.dots.indexOf(index + 1) >= 0
             readonly property point c: pattern.centre(index + 1)
-            width: on ? pattern.dot * 1.55 : pattern.dot
+            width: on ? pattern.dot * 1.35 : pattern.dot
             height: width
             radius: width / 2
             x: c.x - width / 2
@@ -81,7 +81,7 @@ Item {
             Rectangle {
                 id: ring
                 anchors.centerIn: parent
-                width: pattern.dot * 1.55
+                width: pattern.dot * 1.35
                 height: width
                 radius: width / 2
                 color: "transparent"
@@ -92,9 +92,9 @@ Item {
             onOnChanged: if (on) pulse.restart()
             ParallelAnimation {
                 id: pulse
-                // low key (owner, 2026-12-10: the first one was too explosive)
-                NumberAnimation { target: ring; property: "scale"; from: 1; to: 1.45; duration: 300; easing.type: Easing.OutCubic }
-                NumberAnimation { target: ring; property: "opacity"; from: 0.4; to: 0; duration: 300; easing.type: Easing.OutCubic }
+                // between the first (too explosive) and the second (too faint), owner 2026-12-10
+                NumberAnimation { target: ring; property: "scale"; from: 1; to: 1.7; duration: 380; easing.type: Easing.OutCubic }
+                NumberAnimation { target: ring; property: "opacity"; from: 0.5; to: 0; duration: 380; easing.type: Easing.OutCubic }
             }
         }
     }

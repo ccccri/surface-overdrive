@@ -27,8 +27,9 @@ ADDED = ANCHOR + """        %s the on-screen keyboard is how the password gets t
             return;
         }
         // the floating keyboard is a layer-shell window of its own, as large as the screen (the keyboard is drawn inside it); KWin
-        // started the keyboard, so it names that window after itself (seen on the tablet, 2026-12-10). Floating, it was dimmed
-        if (window.resourceClass == "kwin_wayland" && !window.moveable && window.skipSwitcher) {
+        // started the keyboard, so it names that window after itself (seen on the tablet, 2026-12-10). Floating, it was dimmed.
+        // An effect sees EffectWindow, whose class is in windowClass ("kwin_wayland kwin_wayland"): it has no resourceClass
+        if (String(window.windowClass).indexOf("kwin_wayland") !== -1 && window.skipSwitcher) {
             return;
         }
 """ % MARK

@@ -72,14 +72,18 @@ ColumnLayout {
                 visible: modelData !== "go" || (pin.length === 0 && pin.goKey)
                 focusPolicy: Qt.NoFocus
                 Accessible.name: modelData === "back" ? "Delete" : modelData === "go" ? "Done" : modelData
-                // a key lights up at once under the finger and fades out after it, and gives a little, like a real button
+                // a key lights up at once under the finger and fades out after it, and gives a little, like a real button. A soft
+                // disc with a thin rim, as on a phone (owner, 2026-12-10: "un pochettino più carini")
+                readonly property color ink: Kirigami.Theme.textColor
                 background: Rectangle {
                     radius: width / 2
-                    color: Kirigami.Theme.textColor
-                    opacity: keyButton.pressed ? 0.45 : keyButton.digit ? 0.12 : 0
-                    Behavior on opacity {
+                    color: keyButton.pressed ? Kirigami.Theme.highlightColor
+                                             : Qt.rgba(keyButton.ink.r, keyButton.ink.g, keyButton.ink.b, keyButton.digit ? 0.10 : 0)
+                    border.width: keyButton.digit ? Math.max(1, Math.round(pin.key * 0.012)) : 0
+                    border.color: Qt.rgba(keyButton.ink.r, keyButton.ink.g, keyButton.ink.b, 0.22)
+                    Behavior on color {
                         enabled: !keyButton.pressed
-                        NumberAnimation { duration: 320; easing.type: Easing.OutCubic }
+                        ColorAnimation { duration: 360; easing.type: Easing.OutCubic }
                     }
                 }
                 // down quickly, back up with a little spring past the rest size (owner: "un pochettino più molleggiante")
@@ -92,11 +96,30 @@ ColumnLayout {
                     }
                 }
                 contentItem: Item {
-                    QQC2.Label {
+                    readonly property string letters: ({"2": "ABC", "3": "DEF", "4": "GHI", "5": "JKL", "6": "MNO",
+                                                        "7": "PQRS", "8": "TUV", "9": "WXYZ"})[keyButton.modelData] || ""
+                    Column {
                         anchors.centerIn: parent
                         visible: keyButton.digit
-                        text: keyButton.modelData
-                        font.pixelSize: Math.round(pin.key * 0.4)
+                        spacing: -Math.round(pin.key * 0.03)
+                        QQC2.Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: keyButton.modelData
+                            font.pixelSize: Math.round(pin.key * 0.42)
+                            font.weight: Font.Light
+                            color: keyButton.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                        }
+                        // the letters of a phone's keypad, small, under the digit; "1" and "0" keep the line empty so all
+                        // digits sit at the same height
+                        QQC2.Label {
+                            anchors.horizontalCenter: parent.horizontalCenter
+                            text: parent.parent.letters || " "
+                            font.pixelSize: Math.max(8, Math.round(pin.key * 0.12))
+                            font.weight: Font.DemiBold
+                            font.letterSpacing: Math.round(pin.key * 0.02)
+                            opacity: 0.6
+                            color: keyButton.pressed ? Kirigami.Theme.highlightedTextColor : Kirigami.Theme.textColor
+                        }
                     }
                     Kirigami.Icon {
                         anchors.centerIn: parent

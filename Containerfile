@@ -75,7 +75,7 @@ RUN /src/ci/build_spa_libcamera.sh "$(cat /pipewire-nvr)" /src/patches/pipewire 
 # patch does not fit, and the image keeps Fedora's applet
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS taskmanager
 COPY --from=probe /plasma-desktop-nvr /
-COPY ci/build_taskmanager.sh ci/patch_taskmanager.py /src/ci/
+COPY ci/build_taskmanager.sh ci/patch_taskmanager.py ci/patch_panel_hold.py /src/ci/
 RUN /src/ci/build_taskmanager.sh "$(cat /plasma-desktop-nvr)" /out && mkdir -p /out/usr
 
 # ---- The login screen rebuilt with the PIN and pattern pad (ci/build_login.sh); nothing comes out when the patch does not fit
