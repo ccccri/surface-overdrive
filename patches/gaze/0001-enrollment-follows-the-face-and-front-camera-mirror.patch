@@ -18,8 +18,10 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    hands the camera to the infrared one at a held pose for one lit frame (they cannot stream together on this tablet),
    takes it back before the recognizer runs, and makes no RGB template; unlock is unchanged (infrared alone).
 6. The preview marks the face found: an oval and the five landmarks, green when usable (with_face_marks).
-8. After the front camera reopens, its first 350 ms (exposure still settling, too bright) are not shown: the last good picture
-   stays, so the hand-over to the infrared camera and back does not flash.
+8. After the front camera reopens, its frames are not shown until the exposure has settled (two frames in a row within 4%
+   of each other, 250 ms to 1.5 s): the last good picture stays, so the hand-over to the infrared camera and back does not flash.
+9. While the unlock is being checked, one info line per infrared frame with the time since the camera opened and whether the
+   recognizer ran ("overdrive: IR frame"), to find where the time of an unlock goes. Temporary.
 7. Unlock with the infrared camera ran the large recognizer on every frame and Gaze wants six liveness frames and three
    attentive ones: 4-5 s on the Pentium (owner, 2026-12-10: slower than typing the PIN). While the face found overlaps the
    last matched face (IoU >= 0.6, frame to frame), that embedding is reused (process_frame_tracked); liveness, attention and
@@ -238,26 +240,32 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  // Strip the square padding first, since its black bars read as a replay bezel
  // to the anti-spoof model.
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
-@@ -1213,6 +1415,7 @@
+@@ -1213,7 +1415,9 @@
                          let mut ir_live_scores: Vec<f32> = Vec::new();
                          let mut duress = DuressTracker::new(duress_hold);
                          let mut attention = AttentionTracker::default();
 +                        let mut last_match: Option<MatchedFace> = None;
                          let mut attention_blocked = false;
++                        let overdrive_t0 = Instant::now();
  
                          while let Some(sample) = cam.next_ir_sample_interruptible(
-@@ -1269,8 +1472,8 @@
+                             &stop_clone,
+@@ -1269,8 +1473,12 @@
                              let frame = checker.orient(frame);
                              let (status, embed_opt) = {
                                  let mut recognizer = recognizer_ir_arc.blocking_lock();
 -                                match process_frame_sync(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention) {
 -                                    Ok(res) => res,
 +                                match process_frame_tracked(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention, last_match.as_ref()) {
-+                                    Ok((status, data, _reused)) => (status, data),
++                                    Ok((status, data, reused)) => {
++                                        // Surface Overdrive: where the time of an unlock goes (one line per frame looked at)
++                                        info!(ms = overdrive_t0.elapsed().as_millis() as u64, ?status, reused, "overdrive: IR frame");
++                                        (status, data)
++                                    }
                                      Err(error) => {
                                          let message = format!("IR inference failed: {error:#}");
                                          error!("{message}");
-@@ -1286,6 +1489,9 @@
+@@ -1286,6 +1494,9 @@
  
                              let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
                              let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
@@ -267,7 +275,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                              if status == CaptureStatus::Usable && let Some(data) = embed_opt {
                                  let threshold = ir_threshold;
-@@ -1302,6 +1508,7 @@
+@@ -1302,6 +1513,7 @@
                                  tracing::debug!("IR match scores: {:?}", scores);
  
                                  let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
@@ -275,7 +283,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if matched {
                                      let mut eye_probabilities = None;
                                      if duress_enabled {
-@@ -1806,7 +2013,15 @@
+@@ -1806,7 +2018,15 @@
      }
  
      #[test]
@@ -331,7 +339,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                  let step_signal_clone = step_signal.clone();
                  let preview_tx_clone = preview_tx.clone();
                  let orientation_clone = orientation.clone();
-@@ -464,6 +471,126 @@
+@@ -464,6 +471,140 @@
                      let mut preview = PreviewStream::new(preview_tx_clone);
                      let mut pose_baseline = None;
  
@@ -378,6 +386,8 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +                            // settling): the picture shown stays the last good one meanwhile, so the switch back from the
 +                            // infrared camera does not flash (owner, 2026-12-10)
 +                            let opened = std::time::Instant::now();
++                            let mut last_level = 0.0f64;
++                            let mut settled = false;
 +                            let mut pose_stability = EnrollmentPoseStability::default();
 +                            let mut pose_step = usize::MAX;
 +                            let mut handed_off = false;
@@ -394,7 +404,19 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +                                    pose_stability.reset();
 +                                }
 +                                let frame = checker.orient(frame);
-+                                if !preview_worthy(&frame) || opened.elapsed() < Duration::from_millis(350) {
++                                // shown once the exposure has settled: two frames in a row of nearly the same brightness, after at
++                                // least 250 ms; 1.5 s at most (350 ms alone still flashed, owner 2026-12-10)
++                                let level = opencv::core::mean(&frame, &opencv::core::no_array())
++                                    .map(|m| (m[0] + m[1] + m[2]) / 3.0)
++                                    .unwrap_or(0.0);
++                                let previous = std::mem::replace(&mut last_level, level);
++                                if !settled {
++                                    let waited = opened.elapsed();
++                                    let steady = previous > 0.0 && (level - previous).abs() <= previous * 0.04;
++                                    settled = waited >= Duration::from_millis(1500)
++                                        || (waited >= Duration::from_millis(250) && steady);
++                                }
++                                if !preview_worthy(&frame) || !settled {
 +                                    continue;
 +                                }
 +                                if current_step == handed_step {
@@ -458,7 +480,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                      // Cameras like the Logitech Brio 4K cannot stream RGB and IR at once, so
                      // dual-spectrum mode releases the RGB camera once a step is captured.
                      if run_ir {
-@@ -515,13 +642,21 @@
+@@ -515,13 +656,21 @@
                                  }
  
                                  let frame = checker.orient(frame);
@@ -482,7 +504,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          Ok(res) => res,
                                          Err(error) => {
                                              let message = format!("RGB inference failed: {error:#}");
-@@ -534,16 +669,8 @@
+@@ -534,16 +683,8 @@
  
                                  let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -501,7 +523,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          if prompt == EnrollPrompt::LookStraight {
                                              pose_baseline = Some((data.yaw, data.pitch));
                                          }
-@@ -607,13 +734,21 @@
+@@ -607,13 +748,21 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -525,7 +547,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Ok(res) => res,
                                  Err(error) => {
                                      let message = format!("RGB inference failed: {error:#}");
-@@ -626,16 +761,8 @@
+@@ -626,16 +775,8 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -544,7 +566,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if prompt == EnrollPrompt::LookStraight {
                                      pose_baseline = Some((data.yaw, data.pitch));
                                  }
-@@ -668,6 +795,7 @@
+@@ -668,6 +809,7 @@
                  let ir_device_clone = ir_device.clone();
                  let ir_node_clone = ir_node.clone();
                  let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
@@ -552,7 +574,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                  let step_signal_clone = step_signal.clone();
                  let preview_tx_clone = preview_tx.clone();
                  let orientation_clone = orientation.clone();
-@@ -749,26 +877,39 @@
+@@ -749,26 +891,39 @@
                                      }
                                  }
  
@@ -604,7 +626,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                      captured_step = step;
                                      dead_streams = 0;
                                      continue 'steps;
-@@ -807,6 +948,9 @@
+@@ -807,6 +962,9 @@
                      let mut captured_for_step = false;
                      let mut pose_stability = EnrollmentPoseStability::default();
                      let mut pose_baseline = None;
@@ -614,7 +636,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                      while let Some(frame) = cam.next_interruptible(&stop_clone) {
                          if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
-@@ -824,6 +968,28 @@
+@@ -824,6 +982,28 @@
                              pose_stability.reset();
                          }
  
@@ -643,7 +665,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                          if captured_for_step {
                              std::thread::sleep(Duration::from_millis(100));
                              continue;
-@@ -839,14 +1005,28 @@
+@@ -839,14 +1019,28 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -676,7 +698,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Err(error) => {
                                      let message = format!("IR inference failed: {error:#}");
                                      error!("{message}");
-@@ -858,21 +1038,14 @@
+@@ -858,21 +1052,14 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
  
@@ -706,7 +728,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                              }
                          } else {
                              pose_stability.reset();
-@@ -981,7 +1154,7 @@
+@@ -981,7 +1168,7 @@
                                      i_status,
                                  ).await;
  
