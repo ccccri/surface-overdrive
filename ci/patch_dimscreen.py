@@ -26,6 +26,11 @@ ADDED = ANCHOR + """        %s the on-screen keyboard is how the password gets t
         if (window.utility && !window.moveable && window.skipSwitcher) {
             return;
         }
+        // the floating keyboard is a layer-shell window of its own, which KWin names after the program (owner, 2026-12-10:
+        // floating, it was dimmed; docked and split it was not)
+        if (String(window.windowClass).indexOf("plasma-keyboard") !== -1) {
+            return;
+        }
 """ % MARK
 
 
