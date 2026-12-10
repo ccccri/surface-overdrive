@@ -20,6 +20,19 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-10 — claude — Pad tweaks, Next button, admin prompt room, faster face unlock built (owner away)
+**Request:** the owner liked the new pattern and the shorter wait; asked for a softer ring, springier PIN keys, bigger PIN when held sideways, the Next button,
+the admin prompt fix, faster face unlock, the camera shown in admin prompts (later), and to keep working alone until 19:00.
+**Done (committed bc0cecc on main; tests, QML syntax):** ring 1.45x / 0.4 opacity / 300 ms; keys 0.9 then OutBack spring on release; rows tighter (gap 0.14)
+when the window is wider than tall; Screen Locking's PIN dialog: "Next" beside Cancel, the pad's go key off there (`goKey`); KWin rule forcing the polkit
+agent's window to at least 640 x 300 (its size measured from a test prompt opened with `systemd-run --user pkexec /usr/bin/true`: 631 x 186 + title).
+**Face speed (branch `beta/enroll-rgb-preview`, d6f55f5):** `process_frame_tracked` reuses the matched embedding while the face overlaps the last matched one
+(IoU >= 0.6); liveness/attention/IR model still per frame. Built, Rust unit test passes; bundle `/var/tmp/so-deploy9` on the tablet. **Nothing tried on the
+tablet** (no sudo for the agent). so-pad on the tablet refreshed with the tweaks and the KWin rule (sudo python3 /var/tmp/so-pad/apply.py).
+Checked: the patched plasma-keyboard is installed and opened by itself on the polkit password field.
+**Note:** the so-pad test edited /etc/pam.d/kde by hand; ostree keeps a changed /etc file over image updates (same content as the image's, harmless now).
+**Next:** owner runs so-pad and so-deploy9; measure unlock time from the journal; T-29's optional one-frame mode; T-30.
+
 ## 2026-12-10 — claude — PIN/pattern pad: bigger and stable, key feedback, no wait after a wrong code (unfinished, NOT committed)
 **Request:** the owner tried so-lockfix: the pad no longer changes size but is small, and the PIN pad went to the wide layout (0 at the side). Wants big keys
 and dots as before, no "(or look at the screen)" line, no user name (or above), a nine-dot icon on "Use Pattern" (was Breeze's 4x4 grid), no long wait after

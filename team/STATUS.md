@@ -36,6 +36,10 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [x] T-24 user — ssh key for the tablet restored (2026-12-07).
 - [x] T-26 user — Yes (2026-12-07): newest Gaze from its maker's repository, build stops on a mismatch (D-029).
 - [~] T-27 user — Update, restart, turn face unlock on, enroll and try it (`team/USER_STEPS.md`). First try 2026-12-07: enrolled with IR only, LED not seen; again after the second round.
+- [ ] T-29 claude — Face unlock speed: gazed reuses the embedding of the face it is tracking (recognizer once per face, not per frame; built 2026-12-10, to try).
+      Then the owner's optional mode: unlock on one frame with the small recognizer, keep checking a few seconds after, back to the lock screen if it fails.
+- [ ] T-30 claude — Admin prompt (polkit) that shows the face or the camera while Gaze looks (owner's idea, 2026-12-10).
+- [ ] T-31 agent — Spectacle screen recordings on the tablet stop getting frames after ~20 s although the file keeps growing (seen 2026-12-10).
 - [ ] T-28 claude — Bazaar instead of Discover (D-032): Bazaar's look and curated apps, Discover removed, system image updates (and firmware) inside the same app
       if possible (Bazaar is GPL-3, GTK4; system updates today come through Discover's rpm-ostree backend). After face unlock works.
 - [x] T-25 user — LED probe run (2026-12-07): the sensor's strobe registers light nothing.
