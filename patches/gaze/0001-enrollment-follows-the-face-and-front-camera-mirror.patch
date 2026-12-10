@@ -12,13 +12,18 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    this tablet).
 4. Even so, the capture itself froze enrollment for the recognizer's 650 ms. With the infrared camera alone (this image's
    setting, D-033) the chosen pose is aligned on the camera loop and its embedding computed on another thread
-   (detect_aligned_when): the camera keeps being read and the status keeps coming while the recognizer works.
+   (detect_pose): the camera keeps being read and the status keeps coming while the recognizer works.
+5. The infrared picture is unpleasant to look at (owner, 2026-12-10). With GAZE_SURFACE_ENROLL_PREVIEW_RGB naming the front
+   camera and the infrared camera alone configured, enrollment shows the front camera: it finds the pose (detector only),
+   hands the camera to the infrared one at a held pose for one lit frame (they cannot stream together on this tablet),
+   takes it back before the recognizer runs, and makes no RGB template; unlock is unchanged (infrared alone).
+6. The preview marks the face found: corner brackets and the five landmarks, green when usable (with_face_marks).
 
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
-@@ -294,6 +294,78 @@
+@@ -294,6 +294,148 @@
      }
  }
  
@@ -62,28 +67,98 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +    ))
 +}
 +
-+/// Surface Overdrive: the cheap half of `process_frame_when` (detection, pose, alignment). The recognizer
-+/// (650 ms for the large one on the Surface Go's Pentium) then runs on another thread, so the camera loop
-+/// keeps reading frames and enrollment does not freeze while a pose is being captured.
-+pub(super) fn detect_aligned_when(
++/// Surface Overdrive: the front camera as enrollment's picture when only the infrared camera is configured, named by
++/// GAZE_SURFACE_ENROLL_PREVIEW_RGB (gazed's drop-in sets it). Returns the RGB sources to open and whether they only
++/// show the picture (no RGB template is made, unlock still uses the infrared camera alone).
++pub(super) fn enroll_preview_rgb(
++    rgb: gaze_core::config::CameraSources,
++    ir: &str,
++) -> (gaze_core::config::CameraSources, bool) {
++    if !rgb.is_empty() || ir.is_empty() {
++        return (rgb, false);
++    }
++    match std::env::var("GAZE_SURFACE_ENROLL_PREVIEW_RGB") {
++        Ok(device) if !device.trim().is_empty() => (device.trim().into(), true),
++        _ => (rgb, false),
++    }
++}
++
++/// Surface Overdrive: where the detector saw a face, in the frame's own pixels, for the enrollment preview.
++#[derive(Clone, Copy, Debug)]
++pub(super) struct FaceMarks {
++    pub bbox: [f32; 4],
++    pub points: [[f32; 2]; 5],
++}
++
++/// Surface Overdrive: the cheap half of `process_frame_when` (detection, pose, alignment), plus the face's marks for the
++/// preview. The recognizer (650 ms for the large one on the Surface Go's Pentium) then runs elsewhere, so the camera
++/// loop keeps reading frames and enrollment does not freeze while a pose is being captured.
++pub(super) fn detect_pose(
 +    checker: &mut FaceChecker,
 +    frame: &Mat,
 +    wanted: impl FnOnce(f32, f32) -> bool,
-+) -> anyhow::Result<(CaptureStatus, Option<(image::RgbImage, f32, f32)>)> {
++) -> anyhow::Result<(CaptureStatus, Option<FaceMarks>, Option<(image::RgbImage, f32, f32)>)> {
 +    let (status, result_opt) = checker.capture_status(frame)?;
-+    if status != CaptureStatus::Usable {
-+        return Ok((status, None));
-+    }
 +    let Some(res) = result_opt else {
-+        return Ok((status, None));
++        return Ok((status, None, None));
 +    };
-+    if !wanted(res.yaw, res.pitch) {
-+        return Ok((status, None));
++    let marks = face_marks(frame, &res);
++    if status != CaptureStatus::Usable || !wanted(res.yaw, res.pitch) {
++        return Ok((status, marks, None));
 +    }
 +    let (Some(kpss), Some(mat_rgb)) = (res.kpss, res.mat_rgb) else {
-+        return Ok((status, None));
++        return Ok((status, marks, None));
 +    };
-+    Ok((status, Some((align_face(&mat_rgb, &kpss, 0)?, res.yaw, res.pitch))))
++    Ok((status, marks, Some((align_face(&mat_rgb, &kpss, 0)?, res.yaw, res.pitch))))
++}
++
++/// The detector works on the frame padded to a square, centred: take the padding off. None when the face was found
++/// on a rotated copy of the frame (its coordinates are not the preview's).
++fn face_marks(frame: &Mat, res: &gaze_vision::face::CaptureResult) -> Option<FaceMarks> {
++    use opencv::prelude::MatTraitConst;
++    let (w, h) = (frame.cols() as f32, frame.rows() as f32);
++    if res.width as f32 != w || res.height as f32 != h {
++        return None;
++    }
++    let side = w.max(h);
++    let (left, top) = (((side - w) / 2.0).floor(), ((side - h) / 2.0).floor());
++    let (x1, y1, x2, y2) = res.bbox?;
++    let kpss = res.kpss.as_ref()?;
++    if kpss.ndim() != 3 || kpss.shape()[1] < 5 || kpss.shape()[2] < 2 {
++        return None;
++    }
++    let points = std::array::from_fn(|i| [kpss[[0, i, 0]] - left, kpss[[0, i, 1]] - top]);
++    Some(FaceMarks { bbox: [x1 - left, y1 - top, x2 - left, y2 - top], points })
++}
++
++/// Surface Overdrive: the preview frame with the face marked, as feedback while enrolling: corner brackets around the
++/// face and its five landmarks, green when the face is usable, white otherwise.
++pub(super) fn with_face_marks(frame: &Mat, marks: Option<&FaceMarks>, usable: bool) -> Mat {
++    use opencv::prelude::MatTraitConst;
++    let Ok(mut out) = frame.try_clone() else {
++        return Mat::default();
++    };
++    let Some(marks) = marks else {
++        return out;
++    };
++    let colour = if usable {
++        opencv::core::Scalar::new(90.0, 220.0, 90.0, 0.0)
++    } else {
++        opencv::core::Scalar::new(235.0, 235.0, 235.0, 0.0)
++    };
++    let scale: f32 = (frame.cols().max(frame.rows()) as f32 / 640.0).max(1.0);
++    let thick = (3.0 * scale).round() as i32;
++    let [x1, y1, x2, y2] = marks.bbox;
++    let arm = ((x2 - x1).min(y2 - y1) * 0.22).max(8.0);
++    let pt = |x: f32, y: f32| opencv::core::Point::new(x.round() as i32, y.round() as i32);
++    for (cx, cy, dx, dy) in [(x1, y1, 1.0, 1.0), (x2, y1, -1.0, 1.0), (x1, y2, 1.0, -1.0), (x2, y2, -1.0, -1.0)] {
++        let _ = opencv::imgproc::line(&mut out, pt(cx, cy), pt(cx + dx * arm, cy), colour, thick, opencv::imgproc::LINE_AA, 0);
++        let _ = opencv::imgproc::line(&mut out, pt(cx, cy), pt(cx, cy + dy * arm), colour, thick, opencv::imgproc::LINE_AA, 0);
++    }
++    for [x, y] in marks.points {
++        let _ = opencv::imgproc::circle(&mut out, pt(x, y), (3.0 * scale).round() as i32, colour, -1, opencv::imgproc::LINE_AA, 0);
++    }
++    out
 +}
 +
 +/// Surface Overdrive: libcamera's first frames after the camera opens are black; the preview skips them
@@ -99,7 +174,167 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
 --- a/crates/gazed/src/daemon/interface.rs
 +++ b/crates/gazed/src/daemon/interface.rs
-@@ -515,13 +515,21 @@
+@@ -357,7 +357,9 @@
+             )));
+         };
+         let sources = resolve_configured_sources(&cameras);
+-        let rgb_device = sources.rgb;
++        // Surface Overdrive: with the infrared camera alone configured, the front camera can still be enrollment's
++        // picture (the infrared one is unpleasant to look at); it captures nothing (GAZE_SURFACE_ENROLL_PREVIEW_RGB).
++        let (rgb_device, rgb_preview_only) = enroll_preview_rgb(sources.rgb, &sources.ir);
+         let ir_device = sources.ir;
+         let ir_node = sources.ir_node;
+         let emitter_enabled = cameras.emitter_enabled;
+@@ -379,6 +381,8 @@
+             };
+ 
+             let run_rgb = !rgb_device.is_empty();
++            // the infrared models' detector serves the preview-only front camera (same model)
++            let rgb_models = if rgb_preview_only { ir_models.clone() } else { rgb_models };
+             let mut run_ir = !ir_device.is_empty();
+             if run_ir && rgb_continues_without_ir(config.security.hybrid_policy(), run_rgb) {
+                 let source = ir_device.clone();
+@@ -440,6 +444,8 @@
+             let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+             let completed_steps_atomic = Arc::new(std::sync::atomic::AtomicU32::new(0));
+             let rgb_captured_for_step = Arc::new(std::sync::atomic::AtomicBool::new(false));
++            // Surface Overdrive: set when the infrared step has its frame and the camera is free again
++            let ir_released = Arc::new(std::sync::atomic::AtomicBool::new(false));
+             let step_signal = Arc::new(StepSignal::default());
+ 
+             let mut rgb_thread = None;
+@@ -454,6 +460,7 @@
+                 let completed_steps_clone = completed_steps_atomic.clone();
+                 let rgb_device_clone = rgb_device.clone();
+                 let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
++                let ir_released_clone = ir_released.clone();
+                 let step_signal_clone = step_signal.clone();
+                 let preview_tx_clone = preview_tx.clone();
+                 let orientation_clone = orientation.clone();
+@@ -464,6 +471,122 @@
+                     let mut preview = PreviewStream::new(preview_tx_clone);
+                     let mut pose_baseline = None;
+ 
++                    // Surface Overdrive: the front camera as the picture only. It finds the pose; at a held pose it hands the
++                    // camera to the infrared one for one lit frame (the two cannot stream together on this tablet), takes it
++                    // back as soon as that frame is in, and shows the picture while the pose is computed.
++                    if run_ir && rgb_preview_only {
++                        let _ = &recognizer_rgb_arc;
++                        let mut dead_streams = 0u32;
++                        let mut handed_step = usize::MAX;
++                        loop {
++                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                return;
++                            }
++                            if completed_steps_clone.load(std::sync::atomic::Ordering::Relaxed) >= max_steps {
++                                return;
++                            }
++                            if rgb_captured_for_step_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                && !ir_released_clone.load(std::sync::atomic::Ordering::Relaxed)
++                            {
++                                step_signal_clone.wait_while(|| {
++                                    !stop_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                        && rgb_captured_for_step_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                        && !ir_released_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                });
++                                continue;
++                            }
++                            let mut cam = match Camera::open_rgb_privileged(
++                                &rgb_device_clone,
++                                config_clone.cameras.nonphysical_rgb_opt_in(),
++                            ) {
++                                Ok(c) => c,
++                                Err(e) => {
++                                    dead_streams += 1;
++                                    if dead_streams >= 3 {
++                                        let _ = tx.blocking_send(EnrollMsg::Error(format!("RGB Camera open error: {e}")));
++                                        return;
++                                    }
++                                    std::thread::sleep(Duration::from_millis(200));
++                                    continue;
++                                }
++                            };
++                            let mut pose_stability = EnrollmentPoseStability::default();
++                            let mut pose_step = usize::MAX;
++                            let mut handed_off = false;
++                            while let Some(frame) = cam.next_interruptible(&stop_clone) {
++                                if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                    return;
++                                }
++                                let current_step = completed_steps_clone.load(std::sync::atomic::Ordering::Relaxed) as usize;
++                                if current_step >= max_steps as usize {
++                                    return;
++                                }
++                                if current_step != pose_step {
++                                    pose_step = current_step;
++                                    pose_stability.reset();
++                                }
++                                let frame = checker.orient(frame);
++                                if !preview_worthy(&frame) {
++                                    continue;
++                                }
++                                if current_step == handed_step {
++                                    // this pose is taken: only the picture until the next one is asked for
++                                    preview.offer(&frame);
++                                    continue;
++                                }
++                                let prompt = prompts[current_step];
++                                let mut pose_ready = false;
++                                let wanted = |yaw: f32, pitch: f32| {
++                                    let is_stable = pose_stability.update(prompt, yaw, pitch);
++                                    pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
++                                    pose_ready
++                                };
++                                let (status, marks, aligned) = match detect_pose(&mut checker, &frame, wanted) {
++                                    Ok(res) => res,
++                                    Err(error) => {
++                                        let message = format!("RGB inference failed: {error:#}");
++                                        error!("{message}");
++                                        let _ = tx.blocking_send(EnrollMsg::Error(message));
++                                        return;
++                                    }
++                                };
++                                let usable = status == CaptureStatus::Usable;
++                                preview.offer(&with_face_marks(&frame, marks.as_ref(), usable));
++                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
++                                if !usable {
++                                    pose_stability.reset();
++                                    continue;
++                                }
++                                if let Some((_, yaw, pitch)) = aligned.filter(|_| pose_ready) {
++                                    if prompt == EnrollPrompt::LookStraight {
++                                        pose_baseline = Some((yaw, pitch));
++                                    }
++                                    handed_step = current_step;
++                                    ir_released_clone.store(false, std::sync::atomic::Ordering::Relaxed);
++                                    handed_off = true;
++                                    break;
++                                }
++                            }
++                            // closed before the infrared thread is told: the two cannot stream together
++                            drop(cam);
++                            if handed_off {
++                                dead_streams = 0;
++                                rgb_captured_for_step_clone.store(true, std::sync::atomic::Ordering::Relaxed);
++                                step_signal_clone.notify();
++                                continue;
++                            }
++                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                return;
++                            }
++                            dead_streams += 1;
++                            if dead_streams >= 3 {
++                                let _ = tx.blocking_send(EnrollMsg::Error("RGB camera stream stopped unexpectedly".into()));
++                                return;
++                            }
++                            std::thread::sleep(Duration::from_millis(200));
++                        }
++                    }
++
+                     // Cameras like the Logitech Brio 4K cannot stream RGB and IR at once, so
+                     // dual-spectrum mode releases the RGB camera once a step is captured.
+                     if run_ir {
+@@ -515,13 +638,21 @@
                                  }
  
                                  let frame = checker.orient(frame);
@@ -123,7 +358,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          Ok(res) => res,
                                          Err(error) => {
                                              let message = format!("RGB inference failed: {error:#}");
-@@ -534,16 +542,8 @@
+@@ -534,16 +665,8 @@
  
                                  let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -142,7 +377,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          if prompt == EnrollPrompt::LookStraight {
                                              pose_baseline = Some((data.yaw, data.pitch));
                                          }
-@@ -607,13 +607,21 @@
+@@ -607,13 +730,21 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -166,7 +401,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Ok(res) => res,
                                  Err(error) => {
                                      let message = format!("RGB inference failed: {error:#}");
-@@ -626,16 +634,8 @@
+@@ -626,16 +757,8 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -185,7 +420,15 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if prompt == EnrollPrompt::LookStraight {
                                      pose_baseline = Some((data.yaw, data.pitch));
                                  }
-@@ -749,8 +749,9 @@
+@@ -668,6 +791,7 @@
+                 let ir_device_clone = ir_device.clone();
+                 let ir_node_clone = ir_node.clone();
+                 let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
++                let ir_released_clone = ir_released.clone();
+                 let step_signal_clone = step_signal.clone();
+                 let preview_tx_clone = preview_tx.clone();
+                 let orientation_clone = orientation.clone();
+@@ -749,26 +873,39 @@
                                      }
                                  }
  
@@ -194,18 +437,60 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  let frame = checker.orient(frame);
 -                                preview.offer(&frame);
  
-                                 let (status, result_opt) = {
-                                     let mut recognizer = recognizer_ir_arc.blocking_lock();
-@@ -807,6 +808,8 @@
+-                                let (status, result_opt) = {
+-                                    let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                                    match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
+-                                        Ok(res) => res,
++                                let (status, _, aligned) = match detect_pose(&mut checker, &frame, |_, _| true) {
++                                    Ok(res) => res,
++                                    Err(error) => {
++                                        let message = format!("IR inference failed: {error:#}");
++                                        error!("{message}");
++                                        let _ = tx.blocking_send(EnrollMsg::Error(message));
++                                        return;
++                                    }
++                                };
++
++                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
++
++                                if status == CaptureStatus::Usable && let Some((aligned, _, _)) = aligned {
++                                    // Surface Overdrive: the camera goes back to the front one before the recognizer
++                                    // runs (650 ms), so the preview returns sooner.
++                                    drop(cam);
++                                    drop(emitter);
++                                    ir_released_clone.store(true, std::sync::atomic::Ordering::Relaxed);
++                                    step_signal_clone.notify();
++                                    let embedding = match recognizer_ir_arc.blocking_lock().get_embedding(&aligned) {
++                                        Ok(embedding) => embedding,
+                                         Err(error) => {
+                                             let message = format!("IR inference failed: {error:#}");
+                                             error!("{message}");
+                                             let _ = tx.blocking_send(EnrollMsg::Error(message));
+                                             return;
+                                         }
+-                                    }
+-                                };
+-
+-                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
+-
+-                                if status == CaptureStatus::Usable && let Some(data) = result_opt {
+-                                    let _ = tx.blocking_send(EnrollMsg::Captured(current_step, Spectrum::Ir, data.embedding));
++                                    };
++                                    let _ = tx.blocking_send(EnrollMsg::Captured(current_step, Spectrum::Ir, embedding));
+                                     captured_step = step;
+                                     dead_streams = 0;
+                                     continue 'steps;
+@@ -807,6 +944,9 @@
                      let mut captured_for_step = false;
                      let mut pose_stability = EnrollmentPoseStability::default();
                      let mut pose_baseline = None;
 +                    // Surface Overdrive: the embedding of the chosen pose, computed off the camera loop.
 +                    let mut pending: Option<(usize, f32, f32, std::sync::mpsc::Receiver<anyhow::Result<ndarray::Array1<f32>>>)> = None;
++                    let mut last_marks: Option<(FaceMarks, bool)> = None;
  
                      while let Some(frame) = cam.next_interruptible(&stop_clone) {
                          if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
-@@ -824,6 +827,28 @@
+@@ -824,6 +964,28 @@
                              pose_stability.reset();
                          }
  
@@ -234,30 +519,40 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                          if captured_for_step {
                              std::thread::sleep(Duration::from_millis(100));
                              continue;
-@@ -842,10 +867,20 @@
-                         preview.offer(&frame);
+@@ -839,14 +1001,28 @@
+                         }
+ 
+                         let frame = checker.orient(frame);
+-                        preview.offer(&frame);
  
                          let prompt = prompts[current_step];
 +                        let mut pose_ready = false;
 +
 +                        if pending.is_some() {
 +                            // The pose is taken; the preview keeps flowing until its embedding is ready.
++                            preview.offer(&with_face_marks(&frame, last_marks.as_ref().map(|m| &m.0), true));
 +                            continue;
 +                        }
  
                          let (status, result_opt) = {
 -                            let mut recognizer = recognizer_ir_arc.blocking_lock();
 -                            match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
+-                                Ok(res) => res,
 +                            let wanted = |yaw: f32, pitch: f32| {
 +                                let is_stable = pose_stability.update(prompt, yaw, pitch);
 +                                pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
 +                                pose_ready
 +                            };
-+                            match detect_aligned_when(&mut checker, &frame, wanted) {
-                                 Ok(res) => res,
++                            match detect_pose(&mut checker, &frame, wanted) {
++                                Ok((status, marks, aligned)) => {
++                                    last_marks = marks.map(|m| (m, status == CaptureStatus::Usable));
++                                    preview.offer(&with_face_marks(&frame, marks.as_ref(), status == CaptureStatus::Usable));
++                                    (status, aligned)
++                                }
                                  Err(error) => {
                                      let message = format!("IR inference failed: {error:#}");
-@@ -858,21 +893,14 @@
+                                     error!("{message}");
+@@ -858,21 +1034,14 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
  
@@ -287,6 +582,15 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                              }
                          } else {
                              pose_stability.reset();
+@@ -981,7 +1150,7 @@
+                                     i_status,
+                                 ).await;
+ 
+-                                let step_done = match (run_rgb, run_ir) {
++                                let step_done = match (run_rgb && !rgb_preview_only, run_ir) {
+                                     (true, true) => has_rgb_for_step && has_ir_for_step,
+                                     (true, false) => has_rgb_for_step,
+                                     (false, true) => has_ir_for_step,
 --- a/crates/gaze-vision/src/camera/source.rs
 +++ b/crates/gaze-vision/src/camera/source.rs
 @@ -817,7 +817,10 @@

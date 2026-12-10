@@ -123,7 +123,7 @@ void GazeKcm::setSurfaceFace(bool on)
             text: String(kcm.surfaceFace.error || "")
         }
 """ % KCM_MARK),
-    # the id of the current enrollment prompt (look-left, captured...), for the drawn face that shows where to turn
+    # the id of the current enrollment prompt (look-left, captured...), for the arrow drawn over the picture
     ("gazekcm.h", "    Q_PROPERTY(uint steps READ steps NOTIFY enrollChanged)\n",
      "    Q_PROPERTY(QString enrollPromptId READ enrollPromptId NOTIFY enrollChanged)\n"),
     ("gazekcm.h", "    uint steps() const { return m_steps; }\n",
@@ -131,14 +131,6 @@ void GazeKcm::setSurfaceFace(bool on)
     ("gazekcm.h", "    uint m_steps = 0;\n", "    QString m_promptId;\n"),
     ("gazekcm.cpp", "    const QString id = args.at(4).toString();\n", "    m_promptId = id;\n"),
     ("gazekcm.cpp", "    m_prompt = i18n(\"Starting enrollment…\");\n", "    m_promptId.clear();\n"),
-    ("ui/main.qml", "                Item { Layout.fillWidth: true }\n", """
-                // %s: the infrared picture only on request (owner, 2026-12-08: unpleasant to look at)
-                QQC2.Switch {
-                    id: showCamera
-                    visible: kcm.enrollState === "running"
-                    text: i18n("Show the camera")
-                }
-""" % KCM_MARK),
 )
 
 
@@ -174,36 +166,49 @@ KCM_REPLACE = (
             }
 """,
      """            Rectangle {
-                // %s: across the whole dialog, 0.44 of the window high (0.66 made the dialog scroll on the tablet). By default
-                // a head turns the way to turn (FaceGuide3D.qml); the infrared picture only with "Show the camera" (owner,
-                // 2026-12-08), or when the guide cannot load
-                readonly property bool cameraShown: showCamera.checked || guideLoader.status === Loader.Error
+                // %s: across the whole dialog, 0.44 of the window high (0.66 made the dialog scroll on the tablet). The
+                // picture comes from the front camera (gazed marks the face on it); an arrow shows which way to turn
                 Layout.fillWidth: true
                 Layout.preferredHeight: Math.round(Math.max(Kirigami.Units.gridUnit * 10,
                                                             (enrollDialog.parent ? enrollDialog.parent.height : 750) * 0.44))
                 visible: enrollDialog.started
-                color: cameraShown ? "black" : "transparent"
+                color: "black"
                 radius: Kirigami.Units.cornerRadius
                 clip: true
 
                 Image {
                     id: previewImage
                     anchors.fill: parent
-                    source: parent.cameraShown ? kcm.preview : ""
+                    source: kcm.preview
                     fillMode: Image.PreserveAspectFit
                     cache: false
-                    visible: parent.cameraShown && kcm.preview.length > 0
+                    visible: kcm.preview.length > 0
                 }
                 QQC2.BusyIndicator {
                     anchors.centerIn: parent
-                    running: parent.cameraShown && kcm.enrollState === "running" && kcm.preview.length === 0
+                    running: kcm.enrollState === "running" && kcm.preview.length === 0
                 }
-                Loader {
-                    id: guideLoader
-                    anchors.fill: parent
-                    active: enrollDialog.started && !showCamera.checked
-                    visible: status === Loader.Ready
-                    source: "FaceGuide3D.qml"
+                Kirigami.Icon {
+                    id: turnArrow
+                    readonly property string pose: kcm.enrollPromptId
+                    visible: kcm.enrollState === "running"
+                             && (pose === "look-left" || pose === "look-right" || pose === "look-up" || pose === "look-down")
+                    // the picture is a mirror: "look left" points to the screen's left
+                    source: pose === "look-left" ? "go-previous-symbolic" : pose === "look-right" ? "go-next-symbolic"
+                          : pose === "look-up" ? "go-up-symbolic" : "go-down-symbolic"
+                    color: "white"
+                    implicitWidth: Kirigami.Units.iconSizes.huge
+                    implicitHeight: Kirigami.Units.iconSizes.huge
+                    x: pose === "look-left" ? Kirigami.Units.largeSpacing
+                     : pose === "look-right" ? parent.width - width - Kirigami.Units.largeSpacing : (parent.width - width) / 2
+                    y: pose === "look-up" ? Kirigami.Units.largeSpacing
+                     : pose === "look-down" ? parent.height - height - Kirigami.Units.largeSpacing : (parent.height - height) / 2
+                    SequentialAnimation on opacity {
+                        loops: Animation.Infinite
+                        running: turnArrow.visible
+                        NumberAnimation { from: 0.95; to: 0.35; duration: 700 }
+                        NumberAnimation { from: 0.35; to: 0.95; duration: 700 }
+                    }
                 }
             }
 """ % KCM_MARK),
@@ -225,11 +230,6 @@ KCM_REPLACE = (
 )
 
 
-# new files for integrations/kde/kcm (kcmutils_add_qml_kcm takes every file in ui/)
-KCM_NEW = ("ui/FaceGuide3D.qml", "ui/meshes/head.mesh")
-KCM_NEW_DIR = Path(__file__).resolve().parent / "gaze"
-
-
 def patch_kcm(texts):
     """{file: text} with the switch added; raises ValueError when an anchor is not there exactly once."""
     out = dict(texts)
@@ -239,8 +239,8 @@ def patch_kcm(texts):
         text = out[name]
         if text.count(anchor) != 1:
             raise ValueError("%s: the anchor %r is not there once" % (name, anchor.strip()[:60]))
-        if name == "ui/main.qml" and (anchor.startswith("    title:") or "Item { Layout.fillWidth" in anchor):
-            out[name] = text.replace(anchor, insert + anchor)   # before the title, left of the buttons
+        if name == "ui/main.qml" and anchor.startswith("    title:"):
+            out[name] = text.replace(anchor, insert + anchor)   # before the title
         else:
             out[name] = text.replace(anchor, anchor + insert)
     for name, text, replacement in KCM_REPLACE:
@@ -264,9 +264,6 @@ def main(argv):
             names = {name for name, _, _ in KCM + KCM_REPLACE}
             for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
                 (path / name).write_text(text)
-            for name in KCM_NEW:
-                (path / name).parent.mkdir(parents=True, exist_ok=True)
-                (path / name).write_bytes((KCM_NEW_DIR / Path(name).relative_to("ui")).read_bytes())
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1
