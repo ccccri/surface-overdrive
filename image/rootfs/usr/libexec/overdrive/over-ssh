@@ -1,0 +1,4 @@
+#!/bin/sh
+# PAM (pam_exec, sudo's stack): exit 0 when the program asking, pam_exec's parent, runs in an ssh session. Face unlock is then
+# skipped: Gaze refuses it over ssh anyway, after printing "Please look at the camera" (see overdrive/face.py, ADMIN_BLOCK).
+tr '\0' '\n' < "/proc/$PPID/environ" 2>/dev/null | grep -q '^SSH_CONNECTION=.'

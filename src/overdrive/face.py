@@ -68,6 +68,8 @@ ADMIN_BEGIN = "# BEGIN surface-overdrive gaze (removed by: overdrivectl face off
 ADMIN_END = "# END surface-overdrive gaze"
 ADMIN_BLOCK = (ADMIN_BEGIN + "\n"
                "-auth       requisite                                    pam_faillock.so    preauth\n"
+               # over ssh Gaze would print "Please look at the camera", then refuse: skip it there
+               "-auth       [success=1 default=ignore]                   pam_exec.so quiet /usr/libexec/overdrive/over-ssh\n"
                "-auth       [success=done default=ignore]                pam_gaze.so\n" + ADMIN_END + "\n")
 # a stack copied from /usr/lib/pam.d by us: removed again when face unlock goes off, so that updates reach it
 ADMIN_COPIED = "/etc/gaze/surface-overdrive-copied-%s"

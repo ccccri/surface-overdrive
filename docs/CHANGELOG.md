@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-10
 
+- **sudo over ssh skips face unlock** instead of printing "Please look at the camera" and then refusing (Gaze never accepts a face
+  over ssh). Tried on the tablet: the check tells an ssh session from a local one; sudo itself over ssh not yet.
+- **The floating on-screen keyboard stays bright** behind a password dialog, as the docked one does. Not yet verified.
 - **Face unlock for sudo and the administrator prompts** too, when it is on: the face first, the password after it (D-034). Not yet verified.
 - **Welcome Center opens maximized**: at its own size our pages did not fit the Surface's screen and showed a scroll bar. Verified (by the owner).
 - **PIN and pattern pad**: bigger and always the same size (messages take one fixed line, the user name and the fingerprint hint are gone),
