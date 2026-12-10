@@ -84,7 +84,7 @@ void GazeKcm::setSurfaceFace(bool on)
             visible: kcm.surfaceFace.installed === true
             QQC2.Switch {
                 Layout.fillWidth: true
-                text: i18n("Unlock the lock and login screens with your face")
+                text: i18n("Unlock with your face: lock and login screens, sudo, administrator prompts")
                 enabled: kcm.surfaceFace.busy !== true
                 checked: kcm.surfaceFace.enabled === true
                 onToggled: {
