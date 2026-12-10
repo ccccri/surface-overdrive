@@ -2,7 +2,8 @@
 # our pages on the tablet's screen (1242 x 828 at 145%) and showed a scroll bar (owner, 2026-12-10). Rule 3 = apply initially:
 # the window can still be resized afterwards.
 # The administrator prompt (polkit-kde-agent) has a fixed size made for its own lines; Gaze's blue message pushed Details, OK and
-# Cancel out of it (owner, 2026-12-10). Rule 2 = force: it is at least 640 x 300 (measured without the message: 631 x 186 + title).
+# Cancel out of it (owner, 2026-12-10). The dialog fixes its own size, so a minimum alone did nothing (seen on the tablet): the maximum is
+# forced wider (rule 2) and the size applied when it opens (rule 3), 640 x 320, which shows the message, the field and the buttons.
 [General]
 count=2
 rules=surface-overdrive-welcome,surface-overdrive-polkit
@@ -22,3 +23,7 @@ wmclass=polkit-kde-authentication-agent
 wmclassmatch=2
 minsize=640,300
 minsizerule=2
+maxsize=1240,820
+maxsizerule=2
+size=640,320
+sizerule=3

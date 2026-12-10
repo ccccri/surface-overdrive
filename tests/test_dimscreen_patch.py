@@ -13,7 +13,7 @@ class DimScreenPatch(unittest.TestCase):
     def test_keyboard_left_bright_once(self):
         once = patch_dimscreen.patch(STOCK)
         self.assertIn("window.utility && !window.moveable && window.skipSwitcher", once)
-        self.assertIn("indexOf(\"plasma-keyboard\")", once)       # the floating one
+        self.assertIn('window.resourceClass == "kwin_wayland"', once)       # the floating one
         self.assertEqual(patch_dimscreen.patch(once), once)
 
     def test_leaves_an_unknown_layout_alone(self):
