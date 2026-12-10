@@ -21,6 +21,7 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 <!-- entries below -->
 
 ## 2026-12-10 — claude — Clean reinstall of the tablet checked (T-23)
+**Request:** the owner reinstalled the tablet from scratch; restore ssh and check their screen recordings of the process.
 **Done:** the owner wiped the tablet, installed Fedora 45 and our installer (image 45.20261209.0). ssh had to be re-enabled by hand (`sudo systemctl enable --now sshd`:
 a fresh install has sshd off and the image does not turn it on), then `ssh-copy-id`; the tablet's address changed (PC's ssh alias updated, old host key removed).
 Read the owner's three screen recordings: installer download (only the first ~10% recorded; cosmetic ghosting of the art while the Konsole window is resized),
