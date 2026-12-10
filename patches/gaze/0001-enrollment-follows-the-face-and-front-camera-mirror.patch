@@ -18,15 +18,79 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    hands the camera to the infrared one at a held pose for one lit frame (they cannot stream together on this tablet),
    takes it back before the recognizer runs, and makes no RGB template; unlock is unchanged (infrared alone).
 6. The preview marks the face found: corner brackets and the five landmarks, green when usable (with_face_marks).
+7. Unlock with the infrared camera ran the large recognizer on every frame and Gaze wants six liveness frames and three
+   attentive ones: 4-5 s on the Pentium (owner, 2026-12-10: slower than typing the PIN). While the face found overlaps the
+   last matched face (IoU >= 0.6, frame to frame), that embedding is reused (process_frame_tracked); liveness, attention and
+   the IR anti-spoof model still look at every frame. A lost face is recognized again.
 
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
-@@ -294,6 +294,148 @@
+@@ -294,6 +294,208 @@
      }
  }
  
++/// Surface Overdrive: the embedding of the last frame that matched the user, and where that face was.
++pub(super) struct MatchedFace {
++    pub(super) embedding: Array1<f32>,
++    pub(super) bbox: [f32; 4],
++}
++
++pub(super) fn bbox_iou(a: &[f32; 4], b: &[f32; 4]) -> f32 {
++    let w = (a[2].min(b[2]) - a[0].max(b[0])).max(0.0);
++    let h = (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
++    let inter = w * h;
++    let union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;
++    if union > 0.0 { inter / union } else { 0.0 }
++}
++
++/// A face that overlaps the last matched one this much, one frame later, is taken to be the same face.
++pub(super) const SAME_FACE_IOU: f32 = 0.6;
++
++/// Surface Overdrive: like `process_frame_sync`, but while the face found overlaps the face of the previous frame that
++/// matched (`last`), that frame's embedding is reused instead of running the recognizer again. The liveness and attention
++/// checks still look at every frame; the large recognizer (650 ms a frame on the Surface Go's Pentium) runs once per face
++/// instead of once per frame, which made an unlock take 4-5 s. Returns whether the embedding was reused.
++pub(super) fn process_frame_tracked(
++    checker: &mut FaceChecker,
++    recognizer: &mut FaceRecognizer,
++    frame: &Mat,
++    keep_liveness_frame: bool,
++    last: Option<&MatchedFace>,
++) -> anyhow::Result<(CaptureStatus, Option<FaceData>, bool)> {
++    let (status, result_opt) = checker.capture_status(frame)?;
++    if status != CaptureStatus::Usable {
++        return Ok((status, None, false));
++    }
++    let Some(res) = result_opt else {
++        return Ok((status, None, false));
++    };
++    let (Some(kpss), Some(mat_rgb), Some((x1, y1, x2, y2))) = (res.kpss, res.mat_rgb, res.bbox) else {
++        return Ok((status, None, false));
++    };
++    let bbox = [x1, y1, x2, y2];
++    let reused = last.filter(|m| bbox_iou(&m.bbox, &bbox) >= SAME_FACE_IOU);
++    let embedding = match reused {
++        Some(m) => m.embedding.clone(),
++        None => recognizer.get_embedding(&align_face(&mat_rgb, &kpss, 0)?)?,
++    };
++    let liveness_frame = if keep_liveness_frame { Some(mat_rgb) } else { None };
++    Ok((
++        status,
++        Some(FaceData {
++            embedding,
++            liveness_frame,
++            frame_size: (res.width, res.height),
++            bbox,
++            kpss,
++            yaw: res.yaw,
++            pitch: res.pitch,
++        }),
++        reused.is_some(),
++    ))
++}
++
 +/// Surface Overdrive: like `process_frame_sync`, but the recognizer (the costly model: 650 ms a frame for
 +/// w600k_r50 on the Surface Go's Pentium, 23 ms for the detector) runs only when `wanted(yaw, pitch)` says this
 +/// pose is the one to capture. Enrollment then follows the face at the detector's pace. A usable frame that
@@ -172,6 +236,60 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  // Strip the square padding first, since its black bars read as a replay bezel
  // to the anti-spoof model.
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
+@@ -1213,6 +1415,7 @@
+                         let mut ir_live_scores: Vec<f32> = Vec::new();
+                         let mut duress = DuressTracker::new(duress_hold);
+                         let mut attention = AttentionTracker::default();
++                        let mut last_match: Option<MatchedFace> = None;
+                         let mut attention_blocked = false;
+ 
+                         while let Some(sample) = cam.next_ir_sample_interruptible(
+@@ -1269,8 +1472,8 @@
+                             let frame = checker.orient(frame);
+                             let (status, embed_opt) = {
+                                 let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                                match process_frame_sync(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention) {
+-                                    Ok(res) => res,
++                                match process_frame_tracked(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention, last_match.as_ref()) {
++                                    Ok((status, data, _reused)) => (status, data),
+                                     Err(error) => {
+                                         let message = format!("IR inference failed: {error:#}");
+                                         error!("{message}");
+@@ -1286,6 +1489,9 @@
+ 
+                             let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
+                             let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
++                            if status != CaptureStatus::Usable {
++                                last_match = None; // the face was lost: the next one is recognized again
++                            }
+ 
+                             if status == CaptureStatus::Usable && let Some(data) = embed_opt {
+                                 let threshold = ir_threshold;
+@@ -1302,6 +1508,7 @@
+                                 tracing::debug!("IR match scores: {:?}", scores);
+ 
+                                 let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
++                                last_match = matched.then(|| MatchedFace { embedding: data.embedding.clone(), bbox: data.bbox });
+                                 if matched {
+                                     let mut eye_probabilities = None;
+                                     if duress_enabled {
+@@ -1806,7 +2013,15 @@
+     }
+ 
+     #[test]
+-    fn attention_needs_consecutive_attentive_frames() {
++    fn bbox_iou_tells_the_same_face_from_another() {
++        let a = [100.0, 100.0, 200.0, 220.0];
++        assert!((bbox_iou(&a, &a) - 1.0).abs() < 1e-6);
++        assert!(bbox_iou(&a, &[104.0, 102.0, 205.0, 223.0]) >= SAME_FACE_IOU);
++        assert!(bbox_iou(&a, &[300.0, 100.0, 400.0, 220.0]) < SAME_FACE_IOU);
++    }
++
++    #[test]
++        fn attention_needs_consecutive_attentive_frames() {
+         let mut attention = AttentionTracker::default();
+         for _ in 1..ATTENTION_REQUIRED_FRAMES {
+             assert!(!attention.observe(true));
 --- a/crates/gazed/src/daemon/interface.rs
 +++ b/crates/gazed/src/daemon/interface.rs
 @@ -357,7 +357,9 @@
