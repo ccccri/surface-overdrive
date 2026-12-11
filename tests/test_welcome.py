@@ -46,8 +46,6 @@ class WelcomeTest(unittest.TestCase):
         names = rules["General"]["rules"].split(",")
         self.assertEqual(int(rules["General"]["count"]), len(names))
         rule = rules["surface-overdrive-welcome"]
-        polkit = rules["surface-overdrive-polkit"]
-        self.assertEqual((polkit["size"], polkit["sizerule"]), ("640,245", "3"))         # opens with room for Gaze's message
         self.assertEqual(rule["wmclass"], "plasma-welcome")
         for key in ("maximizehoriz", "maximizevert"):
             self.assertEqual(rule[key], "true")

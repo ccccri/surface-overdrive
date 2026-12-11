@@ -20,6 +20,47 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-11 — claude — Admin prompt fits its content (KWin script); floating keyboard first-tap flash
+**Request:** the admin prompt was cut again by Gaze's message; with a size rule it stayed tall after closing the message: it must fit
+the content. The keyboard is "still slightly buggy" (owner's recording; the jumping in it was the owner dragging it).
+**Done:** the cut came back because redeploy.sh ran the old so-pad/apply.py, which copies its own older kwinrulesrc (bundle fixed).
+Cause of the cut: polkit-kde's dialog updates its fixed size (min = max = content) when the message comes, but KWin does not resize a
+window already on screen to new limits. Tried first: rebuilding the agent with the limits set in the other order: no change (KWin
+showed min = max = 209 while the window stayed 157), so that was dropped. A KWin script setting frameGeometry did resize it and the
+buttons came back: `overdrive_prompt_keyboard` now checks an open prompt's limits every 150 ms and fits it, centred. Size rule removed.
+Keyboard: in automatic mode the first tap on Kickoff's search showed it for an instant (the `active` gate of 2026-12-10 comes late):
+the gate now applies only in Never mode. Both installed on the tablet.
+**Not seen:** the script resizing a prompt by itself (the only prompt open was the owner's, resized by hand before the script was
+reloaded; the agent allows one prompt at a time, so pkexec tests failed "Not authorized" meanwhile); the keyboard after the change.
+
+## 2026-12-11 — claude — Test overlay put back after a restart
+**Request:** the tablet restarted (overlay gone) before the owner could try last night's changes; put them back.
+**Done:** the tablet booted image 45.20261210.0 (built 16:45 local, before most of yesterday's work). One script, `/var/tmp/so-deploy11/redeploy.sh`
+(run as root), reinstalls everything since: so-pad, newest PIN/pattern QML, tray switch, over-ssh + face.py, Gaze and Screen Locking pages, panel,
+keyboard, IR bridge, gazed with the enrollment env drop-in, face refresh. The dimscreen file already carried the old patch, so
+`patch_dimscreen.py` left it alone (its MARK check): the floating-keyboard line was added by hand. KWin, keyboard and plasmashell reloaded.
+**Verified:** services active, tray item instantiated, effect reloaded. Nothing looked at with eyes. CI's scheduled build of 2026-12-10 19:40Z
+(success) has all of main: `rpm-ostree upgrade` + restart would make the main part permanent (the beta Gaze part stays an overlay).
+**Next:** owner tries; then upgrade the tablet to the newest image.
+
+## 2026-12-10 — claude — Dim check fixed (windowClass), panel hold 2 s, tray spacing, prettier PIN, Gaze Settings maximized, unlock timings
+**Request:** owner's report: tray switch works for "show" but in "never" the floating keyboard flashes ~1 s when a menu opens; hold menu unreachable;
+ripple a bit stronger, filled dots smaller; admin prompt now too tall; floating keyboard still dimmed (screen recording, MP4, full 64 s: Spectacle fixed);
+prettier PIN keys; Next works; tray icons a bit more spaced; panel edit mode after the desktop's long hold; enrollment picture small in "Gaze Settings"
+(right in System Settings), flash still strong, corners fixed; unlock feels faster; start scanning before the swipe; the fast-unlock mode (T-29) asked again.
+**Done:** dimscreen check used `resourceClass`, which an effect's EffectWindow does not have: now `windowClass` contains kwin_wayland. Floating keyboard
+window shows only while `KWinVirtualKeyboard.active` (plasma-keyboard patch, built with keyboard-dev.sh, deployed). Tray switch: hold = show now.
+Ripple 1.7x/0.5/380 ms, filled dot 1.35x. PIN keys: soft disc + thin rim, light digit, phone letters, highlight while pressed. Prompt 640x245.
+`ci/patch_panel_hold.py` (TapHandler longPressThreshold 2 s, built by build_taskmanager.sh as org.kde.panel.so) built and installed. Tray iconSpacing 3
+on the owner's config only (image default not done: where the layout script writes a systray key is unverified). KWin rule maximizes kcm_* windows
+(Gaze Settings = kcmshell6, class kcm_gaze). Beta: reopened front camera shown only when steady AND within 25% of the last shown brightness, < 235.
+**Measured (journal, "overdrive: IR frame"):** unlock 1.33-1.52 s from camera open: first frame + recognizer ~0.96-1.17 s, then 8-9 tracked frames at
+30-50 ms for liveness/attention. Tracked embedding works (reused=true). The fast mode only pays with the small recognizer w600k_mbf (51 ms), which is not
+in /var/cache/gaze (download needed: asked the owner).
+**Verified on the tablet:** prompt sizes (KWin script), Gaze Settings maximized (1241x828), panel .so loads, tray spacing (screenshot), keyboard has no QML
+errors. **Not seen:** dim fix, keyboard flash fix (touch only), PIN look (the test greeter did not show the pad to the virtual mouse), enrollment flash.
+**Next:** owner tries; answer on the small model download; T-29 then; T-33.
+
 ## 2026-12-10 — claude — Admin prompt size, floating keyboard dim (2nd try), tray keyboard switch, bigger enrollment picture
 **Request:** the owner (tablet did not restart: overlay intact) found: floating keyboard still grey, admin prompt still cut by Gaze's message, Screen
 Locking's "Next" missing, enrollment flash still there and the picture switching between square and rounded corners, unlock no faster. Wants: a much

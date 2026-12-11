@@ -220,6 +220,12 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   `/usr/libexec/overdrive/over-ssh` (pam_exec, in our sudo/polkit block) skips Gaze when the asking program runs under ssh. The agent's ssh
   ControlMaster counts as a session: close it (`ssh -O exit surface`) before the owner tries sudo by face.
 - Spectacle: VP9 is software-encoded here and stalls after ~20 s; MP4/H.264 uses VA-API (D-035).
+- KWin effects (dimscreen) get EffectWindow: `windowClass` ("name class"), no `resourceClass` (that is the scripting Window). The floating
+  keyboard's window is `kwin_wayland kwin_wayland`, screen-sized, skipSwitcher. List windows with a KWin script printing JSON to the user journal.
+- KWin rules in /etc/xdg/kwinrulesrc work although the user file says `count=0` (KWin 6.8 lists rules in `Order`). A forced minimum size does nothing
+  on a fixed-size dialog (polkit): force a maximum and apply a size. kcmshell6 windows have the page as class (kcm_gaze).
+- The system tray's own settings (extraItems, iconSpacing) are in `[Containments][2][Applets][7][General]` of plasma-org.kde.plasma.desktop-appletsrc
+  on the owner's tablet; edit with plasmashell stopped. A new QML plasmoid needed a second plasmashell restart to be instantiated.
 - KWin's dimscreen effect: the docked keyboard is caught as the input panel (utility, not moveable, skip switcher); the floating one is a layer-shell
   window named after plasma-keyboard and needs its own check (ci/patch_dimscreen.py).
 - Qt Quick 3D (qt6-qtquick3d) is in the base image and now installed by name. The head (`ci/gaze/FaceGuide3D.qml`) can be rendered on the PC:

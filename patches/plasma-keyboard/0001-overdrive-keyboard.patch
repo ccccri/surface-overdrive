@@ -1941,7 +1941,7 @@ index 0000000..7884d70
 +    }
 +}
 diff --git a/src/qml/main.qml b/src/qml/main.qml
-index 703f675..4967ab2 100644
+index 703f675..c7e23b5 100644
 --- a/src/qml/main.qml
 +++ b/src/qml/main.qml
 @@ -13,6 +13,8 @@ import org.kde.plasma.keyboard
@@ -1953,7 +1953,7 @@ index 703f675..4967ab2 100644
  
  InputPanelWindow {
      id: root
-@@ -58,7 +60,277 @@ InputPanelWindow {
+@@ -58,7 +60,280 @@ InputPanelWindow {
          onCandidateSelected: (index) => thing.overlayController.commitCandidate(index)
      }
  
@@ -2150,7 +2150,10 @@ index 703f675..4967ab2 100644
 +        // and only while KWin means the keyboard to be on screen: with "never open by itself" KWin still exposes the input
 +        // panel for a moment when a text field takes the focus (a menu's search field), and the floating keyboard flashed
 +        // (owner, 2026-12-10); KWin's own panel is hidden by KWin then, this window is not
-+        visible: root.floating && root.visible && root.shown && Keyboards.KWinVirtualKeyboard.active
++        // only "never on its own" waits for KWin's own word: with automatic showing that word comes a moment after the window,
++        // and a first tap on a field showed the keyboard for an instant only (owner's recording, 2026-12-11)
++        visible: root.floating && root.visible && root.shown
++                 && (Keyboards.KWinVirtualKeyboard.mode !== Keyboards.KWinVirtualKeyboard.Never || Keyboards.KWinVirtualKeyboard.active)
 +        interactiveRegion: root.floating ? root.keyboardRegion() : Qt.rect(0, 0, 1, 1)
 +    }
 +
@@ -2232,7 +2235,7 @@ index 703f675..4967ab2 100644
  
      Kirigami.ShadowedRectangle {
          id: panelWrapper
-@@ -72,15 +344,14 @@ InputPanelWindow {
+@@ -72,15 +347,14 @@ InputPanelWindow {
          }
  
          // Whether the panel takes the full width of the screen
@@ -2251,7 +2254,7 @@ index 703f675..4967ab2 100644
              topLeftRadius: isFullScreenWidth ? 0 : Kirigami.Units.cornerRadius
              topRightRadius: isFullScreenWidth ? 0 : Kirigami.Units.cornerRadius
          }
-@@ -89,25 +360,212 @@ InputPanelWindow {
+@@ -89,25 +363,212 @@ InputPanelWindow {
              color: Qt.rgba(0, 0, 0, 0.3)
          }
  
@@ -2470,7 +2473,7 @@ index 703f675..4967ab2 100644
  
              // height is calculated by InputPanel
              width: inputPanel.keyboard.style ? inputPanel.keyboard.style.aspectRatio * inputPanel.keyboard.style.targetKeyboardHeight : 0
-@@ -152,4 +610,5 @@ InputPanelWindow {
+@@ -152,4 +613,5 @@ InputPanelWindow {
              }
          }
      }
