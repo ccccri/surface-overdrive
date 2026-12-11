@@ -20,6 +20,17 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-11 — claude — Fast unlock (T-29), on the beta branch
+**Request:** "passiamo allo sblocco veloce"; the owner approved downloading Gaze's small recognizer pack (buffalo_sc.zip, InsightFace v0.7).
+**Done:** gazed `overdrive_fast.rs` (patch item 10, beta/enroll-rgb-preview), on only with `GAZE_SURFACE_FAST_UNLOCK=1`. Lock screen only:
+one usable IR frame, small recognizer w600k_mbf (cosine >= 0.5 to the user's small-model templates), IR anti-spoof score on that frame,
+attention if required -> Success at once. The IR thread keeps the camera (its own stop flag) and runs the normal path; a confirmed
+match+liveness ends it; otherwise `PostCheck` (Drop) runs `loginctl lock-sessions` after 5 s / stream end / error. Templates: after each
+normal confirmed verify the same frame is embedded by the small model; in memory only (max 8), gone at gazed restart (first unlock is
+normal). Tablet: pack downloaded by Gaze (sha-checked), model loaded ("fast unlock ready"); /run drop-in 61-fast-unlock.conf, also in
+/var/tmp/so-deploy11/redeploy.sh.
+**Not seen:** an actual fast unlock; the relock path. Image: the env drop-in is not in the image yet (decide with the owner after trying).
+
 ## 2026-12-11 — claude — Admin prompt fits its content (KWin script); floating keyboard first-tap flash
 **Request:** the admin prompt was cut again by Gaze's message; with a size rule it stayed tall after closing the message: it must fit
 the content. The keyboard is "still slightly buggy" (owner's recording; the jumping in it was the owner dragging it).
