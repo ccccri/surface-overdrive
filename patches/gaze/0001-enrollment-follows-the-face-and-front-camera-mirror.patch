@@ -29,6 +29,10 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    the IR anti-spoof model still look at every frame. A lost face is recognized again.
 
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
+10. Fast unlock (overdrive_fast.rs), off unless GAZE_SURFACE_FAST_UNLOCK=1: the lock screen opens on one IR frame recognized by
+    the small recognizer (w600k_mbf, its pack downloaded by Gaze) and judged live by the IR anti-spoof model; the camera stays on
+    and the full checks must confirm within 5 s, or every session is locked again. Small-recognizer templates come from the
+    user's own confirmed unlocks and live in memory only.
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
@@ -241,18 +245,76 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  // Strip the square padding first, since its black bars read as a replay bezel
  // to the anti-spoof model.
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
-@@ -1213,7 +1415,9 @@
+@@ -1158,6 +1360,9 @@
+                     let require_attention = require_attention;
+                     let duress_threshold = duress_cfg.effective_closed_threshold();
+                     let duress_hold = duress_cfg.effective_hold();
++                    // Surface Overdrive: fast unlock (overdrive_fast.rs) only opens the lock screen
++                    let overdrive_fast_ok = surface == gaze_core::config::AuthSurface::ScreenLock
++                        && crate::overdrive_fast::armed(&username);
+ 
+                     ir_thread = Some(std::thread::spawn(move || {
+                         if ir_model && ir_liveness_arc.blocking_lock().is_none() {
+@@ -1213,13 +1418,22 @@
                          let mut ir_live_scores: Vec<f32> = Vec::new();
                          let mut duress = DuressTracker::new(duress_hold);
                          let mut attention = AttentionTracker::default();
 +                        let mut last_match: Option<MatchedFace> = None;
                          let mut attention_blocked = false;
 +                        let overdrive_t0 = Instant::now();
++                        // Surface Overdrive: after a fast unlock the session is over for the client, but this thread keeps the
++                        // camera until the full checks confirm the face; PostCheck locks the screen again if they do not
++                        let mut post_check = crate::overdrive_fast::PostCheck::new();
++                        let keep_going = std::sync::atomic::AtomicBool::new(false);
  
                          while let Some(sample) = cam.next_ir_sample_interruptible(
-                             &stop_clone,
-@@ -1269,8 +1473,12 @@
+-                            &stop_clone,
++                            if post_check.armed() { &keep_going } else { &stop_clone },
+                             dark_gate.min_lit_luma(),
+                         ) {
+-                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                            if post_check.expired() {
++                                break;
++                            }
++                            if !post_check.armed() && stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                                 break;
+                             }
+                             emitter.stream_started();
+@@ -1267,10 +1481,45 @@
+                             };
+ 
                              let frame = checker.orient(frame);
++
++                            // Surface Overdrive: fast unlock on this one frame, before the large recognizer runs at all
++                            if overdrive_fast_ok && !post_check.armed() {
++                                if let Ok((CaptureStatus::Usable, Some(res))) = checker.capture_status(&frame)
++                                    && let (Some(kpss), Some(mat_rgb), Some((x1, y1, x2, y2))) = (res.kpss, res.mat_rgb, res.bbox)
++                                {
++                                    let data = FaceData {
++                                        embedding: ndarray::Array1::zeros(0),
++                                        liveness_frame: Some(mat_rgb),
++                                        frame_size: (res.width, res.height),
++                                        bbox: [x1, y1, x2, y2],
++                                        kpss,
++                                        yaw: res.yaw,
++                                        pitch: res.pitch,
++                                    };
++                                    let score = crate::overdrive_fast::score(&username_clone, &data);
++                                    let live = !ir_model
++                                        || crop_ir_liveness_face(&data).ok().and_then(|face| {
++                                            ir_liveness_arc.blocking_lock().as_mut().and_then(|d| d.live_score(&face).ok())
++                                        }).is_some_and(|v| v.is_finite() && v >= ir_liveness_threshold as f32);
++                                    let attentive = !require_attention
++                                        || frame_is_attentive(&eye_state_arc, &data, None).unwrap_or(false);
++                                    info!(ms = overdrive_t0.elapsed().as_millis() as u64, ?score, live, attentive, "overdrive: fast unlock frame");
++                                    if score.is_some_and(|v| v >= crate::overdrive_fast::FAST_THRESHOLD) && live && attentive {
++                                        post_check.arm();
++                                        let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, ndarray::Array1::zeros(0)));
++                                        continue;
++                                    }
++                                }
++                            }
++
                              let (status, embed_opt) = {
                                  let mut recognizer = recognizer_ir_arc.blocking_lock();
 -                                match process_frame_sync(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention) {
@@ -266,7 +328,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                      Err(error) => {
                                          let message = format!("IR inference failed: {error:#}");
                                          error!("{message}");
-@@ -1286,6 +1494,9 @@
+@@ -1286,6 +1535,9 @@
  
                              let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
                              let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
@@ -276,7 +338,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                              if status == CaptureStatus::Usable && let Some(data) = embed_opt {
                                  let threshold = ir_threshold;
-@@ -1302,6 +1513,7 @@
+@@ -1302,6 +1554,7 @@
                                  tracing::debug!("IR match scores: {:?}", scores);
  
                                  let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
@@ -284,7 +346,20 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if matched {
                                      let mut eye_probabilities = None;
                                      if duress_enabled {
-@@ -1806,7 +2018,15 @@
+@@ -1399,6 +1652,12 @@
+                                     }
+ 
+                                     if liveness_passed {
++                                        // Surface Overdrive: this face, embedded by the small recognizer, unlocks fast next time
++                                        crate::overdrive_fast::remember(&username_clone, &data);
++                                        if post_check.armed() {
++                                            post_check.confirm();
++                                            return;
++                                        }
+                                         let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, data.embedding));
+                                         return;
+                                     }
+@@ -1806,7 +2065,15 @@
      }
  
      #[test]
@@ -758,3 +833,169 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  }
  
  /// Prefix that names a libcamera camera directly, e.g. `libcamera:\_SB_.PC00.LNK0` for an Intel
+--- a/crates/gazed/src/main.rs
++++ b/crates/gazed/src/main.rs
+@@ -8,6 +8,7 @@
+ mod liveness;
+ pub mod models;
+ mod orientation;
++mod overdrive_fast;
+ mod preview;
+ mod recognize;
+ mod tpm;
+@@ -177,6 +178,7 @@
+         models::ensure_models(MODELS_DIR, security.detector(), security.recognizer())?;
+ 
+     let sessions = daemon::ModelSessions::load(&det_path, &rec_path, &config)?;
++    overdrive_fast::preload(MODELS_DIR, security.detector(), &config.inference);
+ 
+     let liveness_detector = if daemon::rgb_liveness_needed(&config) {
+         let path = models::ensure_liveness_model(MODELS_DIR)?;
+--- /dev/null
++++ b/crates/gazed/src/overdrive_fast.rs
+@@ -0,0 +1,145 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Surface Overdrive: fast screen unlock, off unless `GAZE_SURFACE_FAST_UNLOCK=1` is in gazed's environment.
++//!
++//! On the Surface Go the configured recognizer (w600k_r50) needs 650 ms a face, and a normal unlock 1.3-1.5 s from the
++//! camera opening. With fast unlock, the lock screen opens on ONE infrared frame recognized by the small recognizer
++//! (w600k_mbf, about 50 ms) and judged live by the IR anti-spoof model on that frame. The camera then stays on for a few
++//! seconds and the normal checks run to the end (large recognizer against the enrolled faces, liveness over several
++//! frames with eye motion). If they do not confirm the face in time, every session is locked again.
++//!
++//! The small recognizer's embeddings cannot be compared with the enrolled ones (another model), so its templates are
++//! taken from the user's own normal unlocks: after each one confirmed by the large recognizer, the small one embeds the
++//! same frame. They are kept in memory only (nothing new is written to disk) and are gone when gazed restarts: the first
++//! unlock after that is a normal one.
++
++use std::collections::HashMap;
++use std::sync::{Mutex, OnceLock};
++use std::time::{Duration, Instant};
++
++use ndarray::Array1;
++use tracing::{info, warn};
++
++use crate::daemon::FaceData;
++use crate::recognize::FaceRecognizer;
++
++/// The small recognizer's own similarity for "same person"; stricter than Gaze's 0.3 for this model, since the large
++/// recognizer only confirms afterwards.
++pub const FAST_THRESHOLD: f32 = 0.5;
++/// How long the normal checks may take after a fast unlock before the sessions are locked again.
++pub const CONFIRM_WITHIN: Duration = Duration::from_secs(5);
++const TEMPLATES_PER_USER: usize = 8;
++const SMALL_RECOGNIZER: &str = "w600k_mbf.onnx";
++
++pub fn enabled() -> bool {
++    std::env::var("GAZE_SURFACE_FAST_UNLOCK").is_ok_and(|v| v == "1")
++}
++
++static RECOGNIZER: OnceLock<Option<Mutex<FaceRecognizer>>> = OnceLock::new();
++static TEMPLATES: OnceLock<Mutex<HashMap<String, Vec<Array1<f32>>>>> = OnceLock::new();
++
++fn templates() -> &'static Mutex<HashMap<String, Vec<Array1<f32>>>> {
++    TEMPLATES.get_or_init(|| Mutex::new(HashMap::new()))
++}
++
++/// Loads the small recognizer (Gaze downloads its pack, buffalo_sc, checked by its SHA-256, when it is missing).
++/// Called once at start in the background; until it is ready, unlocks are normal ones.
++pub fn preload(models_dir: &str, detector: &str, inference: &gaze_core::config::InferenceConfig) {
++    if !enabled() {
++        return;
++    }
++    let models_dir = models_dir.to_owned();
++    let detector = detector.to_owned();
++    let inference = inference.clone();
++    std::thread::spawn(move || {
++        RECOGNIZER.get_or_init(|| {
++            let loaded = crate::models::ensure_models(&models_dir, &detector, SMALL_RECOGNIZER)
++                .and_then(|(_, rec)| FaceRecognizer::new_with_inference(&rec, &inference));
++            match loaded {
++                Ok(r) => {
++                    info!("overdrive: fast unlock ready (small recognizer loaded)");
++                    Some(Mutex::new(r))
++                }
++                Err(e) => {
++                    warn!("overdrive: fast unlock unavailable, the small recognizer did not load: {e:#}");
++                    None
++                }
++            }
++        });
++    });
++}
++
++fn embed(data: &FaceData) -> Option<Array1<f32>> {
++    let rec = RECOGNIZER.get()?.as_ref()?;
++    let frame = data.liveness_frame.as_ref()?;
++    let aligned = crate::align::align_face(frame, &data.kpss, 0).ok()?;
++    rec.lock().ok()?.get_embedding(&aligned).ok()
++}
++
++/// True when the user has templates of the small recognizer (a normal unlock happened since gazed started).
++pub fn armed(user: &str) -> bool {
++    enabled()
++        && RECOGNIZER.get().is_some_and(|r| r.is_some())
++        && templates().lock().is_ok_and(|t| t.get(user).is_some_and(|v| !v.is_empty()))
++}
++
++/// The best similarity of this face to the user's small-recognizer templates, or None when it cannot be judged.
++pub fn score(user: &str, data: &FaceData) -> Option<f32> {
++    let e = embed(data)?;
++    let t = templates().lock().ok()?;
++    t.get(user)?.iter().map(|k| k.dot(&e)).reduce(f32::max)
++}
++
++/// After a unlock confirmed by the large recognizer: the same frame, embedded by the small one, becomes a template.
++pub fn remember(user: &str, data: &FaceData) {
++    if !enabled() {
++        return;
++    }
++    let Some(e) = embed(data) else { return };
++    if let Ok(mut t) = templates().lock() {
++        let list = t.entry(user.to_owned()).or_default();
++        list.push(e);
++        if list.len() > TEMPLATES_PER_USER {
++            list.remove(0);
++        }
++        info!(templates = list.len(), "overdrive: fast unlock template kept");
++    }
++}
++
++/// Armed by a fast unlock; locks every session when dropped before `confirm()`, whatever way the camera thread ends
++/// (deadline, a lost face, an error).
++pub struct PostCheck {
++    since: Option<Instant>,
++    confirmed: bool,
++}
++
++impl PostCheck {
++    pub fn new() -> Self {
++        Self { since: None, confirmed: false }
++    }
++    pub fn arm(&mut self) {
++        self.since = Some(Instant::now());
++    }
++    pub fn armed(&self) -> bool {
++        self.since.is_some()
++    }
++    pub fn expired(&self) -> bool {
++        self.since.is_some_and(|s| s.elapsed() > CONFIRM_WITHIN)
++    }
++    pub fn confirm(&mut self) {
++        if let Some(s) = self.since {
++            info!(ms = s.elapsed().as_millis() as u64, "overdrive: fast unlock confirmed by the full checks");
++        }
++        self.confirmed = true;
++    }
++}
++
++impl Drop for PostCheck {
++    fn drop(&mut self) {
++        if self.since.is_some() && !self.confirmed {
++            warn!("overdrive: the full checks did not confirm a fast unlock in time, locking the screen again");
++            if let Err(e) = std::process::Command::new("loginctl").arg("lock-sessions").status() {
++                warn!("overdrive: loginctl lock-sessions failed: {e}");
++            }
++        }
++    }
++}
