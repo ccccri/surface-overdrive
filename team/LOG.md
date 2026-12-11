@@ -20,17 +20,18 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
-## 2026-12-11 — claude — Admin prompt fits its content; floating keyboard first-tap flash
-**Request:** the admin prompt was cut again by Gaze's message; once fixed, it stayed tall after closing the message: it must fit the content.
-The keyboard is "still slightly buggy" (owner's recording).
-**Done:** the cut came back because redeploy.sh ran the old so-pad/apply.py, which copies its own older kwinrulesrc (bundle fixed). Root cause
-of the cut: polkit-kde's QuickAuthDialog.qml sets minimumHeight before maximumHeight; growing, the new minimum is above the old maximum
-and the window does not move. `ci/patch_polkit_fit.py` + `ci/build_polkit_agent.sh` (stage `polkitagent`) rebuild the agent with the order
-following the direction; the KWin size rule is gone. Built (6.8.4-1.fc45) and installed on the tablet, agent restarted. Recording: in
-automatic mode the first tap on Kickoff's search showed the floating keyboard for an instant (the `KWinVirtualKeyboard.active` gate
-from 2026-12-10 comes late); now the gate applies only in Never mode. Built and deployed.
-**Not seen:** the prompt growing/shrinking with the message; the keyboard after the change. The recording also shows the floating
-keyboard jumping between positions for ~3 s: asked the owner whether they were dragging it.
+## 2026-12-11 — claude — Admin prompt fits its content (KWin script); floating keyboard first-tap flash
+**Request:** the admin prompt was cut again by Gaze's message; with a size rule it stayed tall after closing the message: it must fit
+the content. The keyboard is "still slightly buggy" (owner's recording; the jumping in it was the owner dragging it).
+**Done:** the cut came back because redeploy.sh ran the old so-pad/apply.py, which copies its own older kwinrulesrc (bundle fixed).
+Cause of the cut: polkit-kde's dialog updates its fixed size (min = max = content) when the message comes, but KWin does not resize a
+window already on screen to new limits. Tried first: rebuilding the agent with the limits set in the other order: no change (KWin
+showed min = max = 209 while the window stayed 157), so that was dropped. A KWin script setting frameGeometry did resize it and the
+buttons came back: `overdrive_prompt_keyboard` now checks an open prompt's limits every 150 ms and fits it, centred. Size rule removed.
+Keyboard: in automatic mode the first tap on Kickoff's search showed it for an instant (the `active` gate of 2026-12-10 comes late):
+the gate now applies only in Never mode. Both installed on the tablet.
+**Not seen:** the script resizing a prompt by itself (the only prompt open was the owner's, resized by hand before the script was
+reloaded; the agent allows one prompt at a time, so pkexec tests failed "Not authorized" meanwhile); the keyboard after the change.
 
 ## 2026-12-11 — claude — Test overlay put back after a restart
 **Request:** the tablet restarted (overlay gone) before the owner could try last night's changes; put them back.

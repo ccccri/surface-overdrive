@@ -1,8 +1,8 @@
 # Surface Overdrive: Plasma's Welcome Center opens maximized. Its own size (36 x 32 grid units, plasma-welcome Main.qml) cut
 # our pages on the tablet's screen (1242 x 828 at 145%) and showed a scroll bar (owner, 2026-12-10). Rule 3 = apply initially:
 # the window can still be resized afterwards.
-# The administrator prompt is not here: it fits its own content (ci/patch_polkit_fit.py); a size rule kept it tall after
-# Gaze's message was closed (owner, 2026-12-11).
+# The administrator prompt is not here: the KWin script overdrive_prompt_keyboard fits it to its content; a size rule kept it
+# tall after Gaze's message was closed (owner, 2026-12-11).
 [General]
 count=2
 rules=surface-overdrive-welcome,surface-overdrive-kcmshell
