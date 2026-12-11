@@ -20,6 +20,24 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-11 — claude — Fast unlock: lock again at once, scan before the swipe, model benchmark
+**Request:** relocking after a failed fast unlock is slow (black screen, long wait); scan already on the clock screen (lower rate) so the
+swipe opens at once; "try all techniques and model combinations, see which is fastest".
+**Measured (owner's tries):** fast unlock 0.42-0.50 s from camera open; full confirmation 1.1-2.8 s after; relock waited the whole 5 s,
+then the greeter took ~1 s.
+**Done:** gazed: after a fast unlock, face gone 0.7 s or two non-matching usable faces -> lock at once; deadline 4 s (beta patch).
+Lock screen (`ci/patch_lockscreen.py` PRESCAN, all-or-nothing): with the clock only, startAuthenticating every 2.5 s for 60 s after the
+lock / after the prompt hides; a face success then sets faceReady (10 s) and the session opens at the swipe (Qt.quit on uiVisible);
+Gaze messages do not raise the prompt while prescanning. Installed on the tablet (overlay); not seen on a real lock.
+Bench mode (GAZE_SURFACE_BENCH, GAZE_SURFACE_THREADS) in the beta patch.
+**Bench (tablet, ORT 1.26 CPU, dummy input, median):** det_500m 320: 22.8 ms (4 thr) / 24.2 (2) / 41.2 (1); at 256: 15.5, 224: 12.1,
+160: 7.1. w600k_mbf: 51 / 51 / 92. w600k_r50: 634 / 745 / 1465 (load 2.6 s). Dynamic int8 is SLOWER (mbf 120, r50 720: ConvInteger).
+Static QDQ int8 needed opset 13 and per-tensor (per-channel failed after conversion); timing not done: the tablet dropped off the network.
+Quantizing in a fedora:45 container needs `import onnx.reference` before onnxruntime (Fedora schema clash) and python3-sympy.
+GPU: Fedora has onnxruntime-openvino and the OpenVINO GPU plugin, but the HD 615 (Gen9) needs Intel's legacy OpenCL runtime, which Fedora
+does not ship (intel-compute-runtime 26.x is Gen12+): GPU unlikely. OpenVINO's CPU plugin is untried (needs ~120 MB of packages: ask).
+**Next:** time QDQ int8 (and accuracy on real faces before any use); ask about OpenVINO CPU; owner tries prescan + quick relock.
+
 ## 2026-12-11 — claude — Fast unlock (T-29), on the beta branch
 **Request:** "passiamo allo sblocco veloce"; the owner approved downloading Gaze's small recognizer pack (buffalo_sc.zip, InsightFace v0.7).
 **Done:** gazed `overdrive_fast.rs` (patch item 10, beta/enroll-rgb-preview), on only with `GAZE_SURFACE_FAST_UNLOCK=1`. Lock screen only:
