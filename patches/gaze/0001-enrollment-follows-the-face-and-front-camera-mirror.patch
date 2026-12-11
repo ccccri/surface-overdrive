@@ -34,6 +34,8 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
     and the full checks must confirm within 4 s, or every session is locked again; at once when the face is gone for 0.7 s
     or two usable faces in a row do not match. Small-recognizer templates come from the
     user's own confirmed unlocks and live in memory only.
+11. Measuring: GAZE_SURFACE_BENCH=<dir> makes gazed time every model there on dummy inputs and exit (overdrive_fast.rs);
+    GAZE_SURFACE_THREADS sets the ONNX Runtime intra-op threads (gaze-vision inference/mod.rs).
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
@@ -866,7 +868,16 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  mod preview;
  mod recognize;
  mod tpm;
-@@ -177,6 +178,7 @@
+@@ -86,6 +87,8 @@
+         )
+         .init();
+ 
++    overdrive_fast::bench_if_asked();
++
+     let args: Vec<_> = std::env::args_os().skip(1).collect();
+     anyhow::ensure!(
+         args.is_empty() || (args.len() == 1 && args[0] == "--migrate-legacy-templates"),
+@@ -177,6 +180,7 @@
          models::ensure_models(MODELS_DIR, security.detector(), security.recognizer())?;
  
      let sessions = daemon::ModelSessions::load(&det_path, &rec_path, &config)?;
@@ -874,9 +885,22 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
      let liveness_detector = if daemon::rgb_liveness_needed(&config) {
          let path = models::ensure_liveness_model(MODELS_DIR)?;
+--- a/crates/gaze-vision/src/inference/mod.rs
++++ b/crates/gaze-vision/src/inference/mod.rs
+@@ -128,6 +128,10 @@
+ }
+ 
+ pub(crate) fn default_inference_threads() -> usize {
++    // Surface Overdrive: GAZE_SURFACE_THREADS sets the intra-op threads (to measure; the Surface Go has 2 cores, 4 threads)
++    if let Some(n) = std::env::var("GAZE_SURFACE_THREADS").ok().and_then(|v| v.parse::<usize>().ok()) {
++        return n.clamp(1, 8);
++    }
+     inference_threads(std::thread::available_parallelism().map_or(1, usize::from))
+ }
+ 
 --- /dev/null
 +++ b/crates/gazed/src/overdrive_fast.rs
-@@ -0,0 +1,147 @@
+@@ -0,0 +1,209 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//! Surface Overdrive: fast screen unlock, off unless `GAZE_SURFACE_FAST_UNLOCK=1` is in gazed's environment.
 +//!
@@ -1023,4 +1047,66 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +            }
 +        }
 +    }
++}
++
++/// Measures the models in `GAZE_SURFACE_BENCH` (a directory) on dummy inputs and exits: load time and the median of 15 runs
++/// after 3 warm-ups, for each `.onnx` whose input size is known from its name (or `GAZE_SURFACE_BENCH_SIZE` for detectors).
++/// Run as a separate process: `sudo env GAZE_SURFACE_BENCH=/var/cache/gaze /usr/bin/gazed`.
++pub fn bench_if_asked() {
++    let Ok(dir) = std::env::var("GAZE_SURFACE_BENCH") else { return };
++    let det_size: usize = std::env::var("GAZE_SURFACE_BENCH_SIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(320);
++    let inference = gaze_core::config::InferenceConfig::default();
++    let mut paths: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
++    paths.sort();
++    for path in paths {
++        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_owned();
++        if !name.ends_with(".onnx") {
++            continue;
++        }
++        let (h, w) = if name.starts_with("det_") {
++            (det_size, det_size)
++        } else if name.starts_with("w600k") || name.contains("r50") || name.contains("mbf") {
++            (112, 112)
++        } else if name.contains("eye") {
++            (32, 32)
++        } else if name.contains("flir") {
++            (128, 128)
++        } else {
++            continue;
++        };
++        let t = Instant::now();
++        let model = match gaze_vision::inference::ModelFile::verify(&path, None) {
++            Ok(m) => m,
++            Err(e) => { println!("{name}: {e:#}"); continue; }
++        };
++        let mut session = match gaze_vision::inference::create_session(&model, &inference) {
++            Ok((s, _)) => s,
++            Err(e) => { println!("{name}: {e:#}"); continue; }
++        };
++        let load = t.elapsed().as_millis();
++        let input = ndarray::Array4::<f32>::zeros((1, 3, h, w));
++        let mut times = Vec::new();
++        let mut failed = None;
++        for i in 0..18 {
++            let t = Instant::now();
++            let view = match ort::value::TensorRef::from_array_view(&input) {
++                Ok(v) => v,
++                Err(e) => { failed = Some(format!("{e}")); break; }
++            };
++            if let Err(e) = session.run(ort::inputs![view]) {
++                failed = Some(format!("{e}"));
++                break;
++            }
++            if i >= 3 {
++                times.push(t.elapsed().as_secs_f64() * 1000.0);
++            }
++        }
++        if let Some(e) = failed {
++            println!("{name} {h}x{w}: run failed: {e}");
++            continue;
++        }
++        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
++        println!("{name} {h}x{w}: load {load} ms, median {:.1} ms, min {:.1} ms", times[times.len() / 2], times[0]);
++    }
++    std::process::exit(0);
 +}
