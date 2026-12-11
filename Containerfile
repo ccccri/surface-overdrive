@@ -53,7 +53,8 @@ RUN rpm -q --qf '%{VERSION}-%{RELEASE}' libcamera > /libcamera-nvr && rpm -qa --
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-discover > /discover-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' pipewire > /pipewire-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-desktop > /plasma-desktop-nvr \
-    && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-keyboard > /plasma-keyboard-nvr
+    && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-keyboard > /plasma-keyboard-nvr \
+    && rpm -q --qf '%{VERSION}-%{RELEASE}' polkit-kde > /polkit-kde-nvr
 
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS libcamera
 COPY --from=probe /libcamera-nvr /libcamera-packages /
@@ -77,6 +78,13 @@ FROM registry.fedoraproject.org/fedora:${FEDORA} AS taskmanager
 COPY --from=probe /plasma-desktop-nvr /
 COPY ci/build_taskmanager.sh ci/patch_taskmanager.py ci/patch_panel_hold.py /src/ci/
 RUN /src/ci/build_taskmanager.sh "$(cat /plasma-desktop-nvr)" /out && mkdir -p /out/usr
+
+# ---- The administrator prompt, fitting its content when Gaze's message appears or is closed (ci/build_polkit_agent.sh);
+# nothing comes out when the patch does not fit, and the image keeps Fedora's prompt
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS polkitagent
+COPY --from=probe /polkit-kde-nvr /
+COPY ci/build_polkit_agent.sh ci/patch_polkit_fit.py /src/ci/
+RUN /src/ci/build_polkit_agent.sh "$(cat /polkit-kde-nvr)" /out && mkdir -p /out/usr
 
 # ---- The login screen rebuilt with the PIN and pattern pad (ci/build_login.sh); nothing comes out when the patch does not fit
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS login
@@ -223,6 +231,8 @@ RUN set -eux; \
 COPY --from=spalibcamera /out/usr/lib64/spa-0.2/libcamera/libspa-libcamera.so /usr/lib64/spa-0.2/libcamera/libspa-libcamera.so
 # the task manager with Force Quit, when ci/build_taskmanager.sh could make it (an empty /out/usr otherwise)
 COPY --from=taskmanager /out/usr/ /usr/
+# the administrator prompt that fits its content, when ci/build_polkit_agent.sh could make it
+COPY --from=polkitagent /out/usr/ /usr/
 # Hardware video encoding. The HD 615 encodes H.264 and HEVC, but Fedora's libva-intel-media-driver is built without
 # those codecs (patents): only JPEG works. RPM Fusion's intel-media-driver is the same open source driver built whole; it
 # installs in /usr/lib64/dri-nonfree, which Fedora's libva searches first. The RPM Fusion repositories (signed packages,

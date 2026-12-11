@@ -1,13 +1,11 @@
 # Surface Overdrive: Plasma's Welcome Center opens maximized. Its own size (36 x 32 grid units, plasma-welcome Main.qml) cut
 # our pages on the tablet's screen (1242 x 828 at 145%) and showed a scroll bar (owner, 2026-12-10). Rule 3 = apply initially:
 # the window can still be resized afterwards.
-# The administrator prompt (polkit-kde-agent) has a fixed size made for its own lines; Gaze's blue message pushed Details, OK and
-# Cancel out of it (owner, 2026-12-10). The dialog fixes its own size, so a minimum alone did nothing (seen on the tablet): the maximum is
-# forced wider (rule 2) and the size applied when it opens (rule 3), 640 x 245: the message, the field and the buttons with no empty space (320 left a
-# blank third, owner 2026-12-10).
+# The administrator prompt is not here: it fits its own content (ci/patch_polkit_fit.py); a size rule kept it tall after
+# Gaze's message was closed (owner, 2026-12-11).
 [General]
-count=3
-rules=surface-overdrive-welcome,surface-overdrive-polkit,surface-overdrive-kcmshell
+count=2
+rules=surface-overdrive-welcome,surface-overdrive-kcmshell
 
 [surface-overdrive-welcome]
 Description=Surface Overdrive: Welcome Center fills the screen
@@ -18,19 +16,6 @@ maximizehorizrule=3
 maximizevert=true
 maximizevertrule=3
 
-[surface-overdrive-polkit]
-Description=Surface Overdrive: room for face unlock's message in the administrator prompt
-wmclass=polkit-kde-authentication-agent
-wmclassmatch=2
-minsize=640,200
-minsizerule=2
-maxsize=1240,820
-maxsizerule=2
-size=640,245
-sizerule=3
-
-# A settings page opened on its own (kcmshell6, e.g. "Gaze Settings"; its window class is the page, kcm_gaze) opens maximized like System Settings: in its small window
-# the face enrollment picture was small (owner, 2026-12-10). Rule 3 = apply initially.
 [surface-overdrive-kcmshell]
 Description=Surface Overdrive: settings pages opened alone fill the screen
 wmclass=kcm_
