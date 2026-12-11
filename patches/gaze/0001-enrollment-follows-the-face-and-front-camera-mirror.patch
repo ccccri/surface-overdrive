@@ -31,7 +31,8 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
 10. Fast unlock (overdrive_fast.rs), off unless GAZE_SURFACE_FAST_UNLOCK=1: the lock screen opens on one IR frame recognized by
     the small recognizer (w600k_mbf, its pack downloaded by Gaze) and judged live by the IR anti-spoof model; the camera stays on
-    and the full checks must confirm within 5 s, or every session is locked again. Small-recognizer templates come from the
+    and the full checks must confirm within 4 s, or every session is locked again; at once when the face is gone for 0.7 s
+    or two usable faces in a row do not match. Small-recognizer templates come from the
     user's own confirmed unlocks and live in memory only.
 
 --- a/crates/gazed/src/daemon/verify.rs
@@ -255,7 +256,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                      ir_thread = Some(std::thread::spawn(move || {
                          if ir_model && ir_liveness_arc.blocking_lock().is_none() {
-@@ -1213,13 +1418,22 @@
+@@ -1213,13 +1418,25 @@
                          let mut ir_live_scores: Vec<f32> = Vec::new();
                          let mut duress = DuressTracker::new(duress_hold);
                          let mut attention = AttentionTracker::default();
@@ -266,6 +267,9 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +                        // camera until the full checks confirm the face; PostCheck locks the screen again if they do not
 +                        let mut post_check = crate::overdrive_fast::PostCheck::new();
 +                        let keep_going = std::sync::atomic::AtomicBool::new(false);
++                        // after a fast unlock: the last time the face was usable, and usable faces that did not match
++                        let mut post_seen = Instant::now();
++                        let mut post_misses = 0u32;
  
                          while let Some(sample) = cam.next_ir_sample_interruptible(
 -                            &stop_clone,
@@ -280,7 +284,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  break;
                              }
                              emitter.stream_started();
-@@ -1267,10 +1481,45 @@
+@@ -1267,10 +1484,46 @@
                              };
  
                              let frame = checker.orient(frame);
@@ -309,6 +313,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +                                    info!(ms = overdrive_t0.elapsed().as_millis() as u64, ?score, live, attentive, "overdrive: fast unlock frame");
 +                                    if score.is_some_and(|v| v >= crate::overdrive_fast::FAST_THRESHOLD) && live && attentive {
 +                                        post_check.arm();
++                                        post_seen = Instant::now();
 +                                        let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, ndarray::Array1::zeros(0)));
 +                                        continue;
 +                                    }
@@ -328,25 +333,43 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                      Err(error) => {
                                          let message = format!("IR inference failed: {error:#}");
                                          error!("{message}");
-@@ -1286,6 +1535,9 @@
+@@ -1286,6 +1539,19 @@
  
                              let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
                              let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
 +                            if status != CaptureStatus::Usable {
 +                                last_match = None; // the face was lost: the next one is recognized again
 +                            }
++                            // Surface Overdrive: after a fast unlock, a face gone for 0.7 s locks again at once (owner: waiting
++                            // the whole deadline with the desktop open was too long)
++                            if post_check.armed() {
++                                if status == CaptureStatus::Usable {
++                                    post_seen = Instant::now();
++                                } else if post_seen.elapsed() > crate::overdrive_fast::GONE_AFTER {
++                                    info!("overdrive: the face left after a fast unlock");
++                                    break;
++                                }
++                            }
  
                              if status == CaptureStatus::Usable && let Some(data) = embed_opt {
                                  let threshold = ir_threshold;
-@@ -1302,6 +1554,7 @@
+@@ -1302,6 +1568,15 @@
                                  tracing::debug!("IR match scores: {:?}", scores);
  
                                  let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
++                                // Surface Overdrive: two usable faces in a row that are not the user's lock again at once
++                                if post_check.armed() {
++                                    post_misses = if matched { 0 } else { post_misses + 1 };
++                                    if post_misses >= 2 {
++                                        info!("overdrive: the full checks did not recognize the face after a fast unlock");
++                                        break;
++                                    }
++                                }
 +                                last_match = matched.then(|| MatchedFace { embedding: data.embedding.clone(), bbox: data.bbox });
                                  if matched {
                                      let mut eye_probabilities = None;
                                      if duress_enabled {
-@@ -1399,6 +1652,12 @@
+@@ -1399,6 +1674,12 @@
                                      }
  
                                      if liveness_passed {
@@ -359,7 +382,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, data.embedding));
                                          return;
                                      }
-@@ -1806,7 +2065,15 @@
+@@ -1806,7 +2087,15 @@
      }
  
      #[test]
@@ -853,7 +876,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
          let path = models::ensure_liveness_model(MODELS_DIR)?;
 --- /dev/null
 +++ b/crates/gazed/src/overdrive_fast.rs
-@@ -0,0 +1,145 @@
+@@ -0,0 +1,147 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//! Surface Overdrive: fast screen unlock, off unless `GAZE_SURFACE_FAST_UNLOCK=1` is in gazed's environment.
 +//!
@@ -882,7 +905,9 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +/// recognizer only confirms afterwards.
 +pub const FAST_THRESHOLD: f32 = 0.5;
 +/// How long the normal checks may take after a fast unlock before the sessions are locked again.
-+pub const CONFIRM_WITHIN: Duration = Duration::from_secs(5);
++pub const CONFIRM_WITHIN: Duration = Duration::from_secs(4);
++/// After a fast unlock, how long the face may be missing before the screen locks again.
++pub const GONE_AFTER: Duration = Duration::from_millis(700);
 +const TEMPLATES_PER_USER: usize = 8;
 +const SMALL_RECOGNIZER: &str = "w600k_mbf.onnx";
 +
