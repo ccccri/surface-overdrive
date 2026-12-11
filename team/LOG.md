@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-11 — claude — Test overlay put back after a restart
+**Request:** the tablet restarted (overlay gone) before the owner could try last night's changes; put them back.
+**Done:** the tablet booted image 45.20261210.0 (built 16:45 local, before most of yesterday's work). One script, `/var/tmp/so-deploy11/redeploy.sh`
+(run as root), reinstalls everything since: so-pad, newest PIN/pattern QML, tray switch, over-ssh + face.py, Gaze and Screen Locking pages, panel,
+keyboard, IR bridge, gazed with the enrollment env drop-in, face refresh. The dimscreen file already carried the old patch, so
+`patch_dimscreen.py` left it alone (its MARK check): the floating-keyboard line was added by hand. KWin, keyboard and plasmashell reloaded.
+**Verified:** services active, tray item instantiated, effect reloaded. Nothing looked at with eyes. CI's scheduled build of 2026-12-10 19:40Z
+(success) has all of main: `rpm-ostree upgrade` + restart would make the main part permanent (the beta Gaze part stays an overlay).
+**Next:** owner tries; then upgrade the tablet to the newest image.
+
 ## 2026-12-10 — claude — Dim check fixed (windowClass), panel hold 2 s, tray spacing, prettier PIN, Gaze Settings maximized, unlock timings
 **Request:** owner's report: tray switch works for "show" but in "never" the floating keyboard flashes ~1 s when a menu opens; hold menu unreachable;
 ripple a bit stronger, filled dots smaller; admin prompt now too tall; floating keyboard still dimmed (screen recording, MP4, full 64 s: Spectacle fixed);
