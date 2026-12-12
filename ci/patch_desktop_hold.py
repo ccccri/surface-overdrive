@@ -19,7 +19,7 @@ import sys
 from pathlib import Path
 
 DEFAULT = "/usr/share/plasma/plasmoids/org.kde.desktopcontainment/contents/ui"
-HOLD_MS = 2000
+HOLD_MS = 4000
 MARK = "// Surface Overdrive:"
 
 MAIN = [

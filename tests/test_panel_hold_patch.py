@@ -12,7 +12,7 @@ STOCK = "    TapHandler {\n        acceptedButtons: Qt.LeftButton\n" + patch_pan
 class PanelHoldPatch(unittest.TestCase):
     def test_long_press_as_long_as_the_desktop(self):
         once = patch_panel_hold.patch(STOCK)
-        self.assertIn("longPressThreshold: 2 ", once)
+        self.assertIn("longPressThreshold: %d " % patch_panel_hold.HOLD_S, once)
         self.assertEqual(patch_panel_hold.patch(once), once)
 
     def test_same_time_as_the_desktop(self):
