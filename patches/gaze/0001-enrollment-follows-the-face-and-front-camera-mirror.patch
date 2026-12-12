@@ -35,7 +35,8 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
     or two usable faces in a row do not match. Small-recognizer templates come from the
     user's own confirmed unlocks and live in memory only.
 11. Measuring: GAZE_SURFACE_BENCH=<dir> makes gazed time every model there on dummy inputs and exit (overdrive_fast.rs);
-    GAZE_SURFACE_THREADS sets the ONNX Runtime intra-op threads (gaze-vision inference/mod.rs).
+    GAZE_SURFACE_THREADS sets the ONNX Runtime intra-op threads (gaze-vision inference/mod.rs); GAZE_SURFACE_BENCH_EP/_DEVICE
+    pick another execution provider for the bench.
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
@@ -900,7 +901,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
 --- /dev/null
 +++ b/crates/gazed/src/overdrive_fast.rs
-@@ -0,0 +1,209 @@
+@@ -0,0 +1,218 @@
 +// SPDX-License-Identifier: GPL-3.0-or-later
 +//! Surface Overdrive: fast screen unlock, off unless `GAZE_SURFACE_FAST_UNLOCK=1` is in gazed's environment.
 +//!
@@ -1055,7 +1056,16 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +pub fn bench_if_asked() {
 +    let Ok(dir) = std::env::var("GAZE_SURFACE_BENCH") else { return };
 +    let det_size: usize = std::env::var("GAZE_SURFACE_BENCH_SIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(320);
-+    let inference = gaze_core::config::InferenceConfig::default();
++    // GAZE_SURFACE_BENCH_EP / GAZE_SURFACE_BENCH_DEVICE: another execution provider (openvino) and device (cpu, gpu)
++    let mut inference = gaze_core::config::InferenceConfig::default();
++    if let Ok(ep) = std::env::var("GAZE_SURFACE_BENCH_EP") {
++        inference.execution_provider = ep;
++    }
++    if let Ok(device) = std::env::var("GAZE_SURFACE_BENCH_DEVICE") {
++        inference.device = device;
++    }
++    println!("provider {} device {} threads {}", inference.execution_provider, inference.device,
++        std::env::var("GAZE_SURFACE_THREADS").unwrap_or_else(|_| "default".into()));
 +    let mut paths: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
 +    paths.sort();
 +    for path in paths {
@@ -1080,7 +1090,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +            Err(e) => { println!("{name}: {e:#}"); continue; }
 +        };
 +        let mut session = match gaze_vision::inference::create_session(&model, &inference) {
-+            Ok((s, _)) => s,
++            Ok((s, runtime)) => { println!("  {name}: runtime {:?}", runtime); s }
 +            Err(e) => { println!("{name}: {e:#}"); continue; }
 +        };
 +        let load = t.elapsed().as_millis();
