@@ -1,0 +1,5 @@
+# Surface Overdrive: a sandbox to time Gaze's models on the tablet, apart from the running system.
+FROM registry.fedoraproject.org/fedora:45
+COPY runtime-pkgs.txt /pkgs.txt
+RUN dnf5 -y -q install --setopt=install_weak_deps=False $(cat /pkgs.txt) onnxruntime-openvino openvino libopenvino-intel-cpu-plugin libopenvino-intel-gpu-plugin libopenvino-onnx-frontend libopenvino-auto-plugin mesa-libOpenCL clinfo && dnf5 clean all
+COPY gazed /usr/local/bin/gazed-bench

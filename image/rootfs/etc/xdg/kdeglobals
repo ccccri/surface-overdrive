@@ -1,0 +1,6 @@
+# Surface Overdrive: a finger moves a little while it taps. Qt takes a press that moves more than StartDragDist logical
+# pixels (10 by default: under 2 mm on the Surface Go at 145%) as the start of a drag or a scroll, and the tap is lost:
+# buttons in lists and scrollable pages missed taps. 20 (about 3.4 mm) keeps the tap; a drag starts a moment later.
+# A user's own kdeglobals still wins.
+[KDE]
+StartDragDist=20

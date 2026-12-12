@@ -2,6 +2,15 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-12
+
+- **Edit mode after a 4 s hold** on the desktop and on the panel (was 2 s; the owner's choice). Installed on the tablet; not yet tried.
+- **Taps no longer lost to a moving finger:** a press now has to move 20 logical pixels (about 3.4 mm) before it counts as a drag or
+  a scroll, instead of 10. Installed on the tablet; not yet judged by the owner.
+- **Face model bench sandbox** (tools/dev/bench): ONNX Runtime and OpenVINO side by side on the tablet in a container. OpenVINO
+  runs the large recognizer quantized to 8 bit in 216 ms instead of 634 ms, but its accuracy is not checked and Gaze cannot load
+  Fedora's OpenVINO build yet. Measured on the tablet.
+
 ## 2026-12-10
 
 - **Panel edit mode after a 2 s hold** like the desktop (a slow tap on a panel icon opened it). Installed on the tablet; the hold not tried.

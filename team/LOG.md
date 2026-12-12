@@ -20,6 +20,28 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-12 — claude — Redeploy, 4 s hold, tap tolerance, OpenVINO sandbox bench
+**Request:** tablet rebooted: reapply; try OpenVINO in a sandbox so benchmarks are comparable; edit-mode hold 4 s everywhere; touch
+misses taps (make it easy and system-wide); faster lock, faster rotation; later, spoofing tests.
+**Done:** redeploy (script fixed: current gazed, dim fix, prompt script, 4 s panel, kdeglobals). Hold 4 s on desktop and panel.
+/etc/xdg/kdeglobals StartDragDist=20. Bench sandbox in tools/dev/bench; results in KNOWLEDGE "Model bench": OpenVINO CPU makes r50
+int8 216 ms (ORT 393-459, float 634) but Gaze cannot load Fedora's ORT-OpenVINO (protobuf abort); no GPU.
+Lock: greeter QML 1.2 s; QML cache and wallpaper do not change it. Rotation not measured.
+**Owner said:** PIN pad perfect, admin prompt fitting perfect, keyboard better but still glitches sometimes, keyboard button in the
+panel "to refine later", fast unlock works very well.
+**Next:** int8 accuracy; spoofing tests; recordings of lock and rotation; keyboard glitch details.
+
+## 2026-12-12 — claude — Redeploy, 4 s hold, tap tolerance, OpenVINO sandbox bench
+**Request:** tablet rebooted: reapply; try OpenVINO in a sandbox so benchmarks are comparable; edit-mode hold 4 s everywhere; touch
+misses taps (make it easy and system-wide); faster lock, faster rotation; later, spoofing tests.
+**Done:** redeploy (script fixed: current gazed, dim fix, prompt script, 4 s panel, kdeglobals). Hold 4 s on desktop and panel.
+/etc/xdg/kdeglobals StartDragDist=20 (taps lost as drags). Bench sandbox in tools/dev/bench; results in KNOWLEDGE "Model bench":
+OpenVINO CPU makes r50 int8 216 ms (ORT 393-459, float 634) but Gaze cannot load Fedora's ORT-OpenVINO (protobuf abort); no GPU.
+Lock: greeter QML 1.2 s, QML cache and wallpaper do not change it. Rotation not measured.
+**Owner said:** PIN pad perfect, admin prompt fitting perfect, keyboard better but still glitches sometimes, keyboard button in the
+panel "to refine later", fast unlock works very well.
+**Next:** int8 accuracy; spoofing tests; recordings of lock and rotation; keyboard glitch details.
+
 ## 2026-12-11 — claude — Fast unlock: lock again at once, scan before the swipe, model benchmark
 **Request:** relocking after a failed fast unlock is slow (black screen, long wait); scan already on the clock screen (lower rate) so the
 swipe opens at once; "try all techniques and model combinations, see which is fastest".
