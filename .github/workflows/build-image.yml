@@ -4,6 +4,9 @@
 # against exactly what the new base image contains. A day with the same base image and the same repository state builds nothing.
 # A failed build opens (or updates) one Issue per release, with the link to the log.
 #
+# A push to a branch named beta/<name> builds the same image and publishes it as ghcr.io/<owner>/surface-overdrive:beta-<name> (no dated tag,
+# no daily rebuild, no Issue on failure): that is how an experiment reaches the tablet without touching the image that follows main.
+#
 # Secrets needed: MOK_KEY (PEM private key) and MOK_CERT_B64 (the certificate in DER form, base64): the module signing key whose
 # certificate is enrolled in the tablet's firmware.
 name: build-image
@@ -12,7 +15,7 @@ on:
   schedule:
     - cron: "17 4 * * *"
   push:
-    branches: [main]
+    branches: [main, "beta/**"]
     paths-ignore: ["docs/**", "README.md", "tools/dev/**"]
   workflow_dispatch:
     inputs:
@@ -43,6 +46,18 @@ jobs:
     steps:
       - uses: actions/checkout@v5
 
+      - name: Image tag
+        id: tag
+        run: |
+          # main (and the daily run) publishes <release>; a beta/<name> branch publishes beta-<name>
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then
+            tag="${{ matrix.release }}"
+          else
+            tag="beta-$(printf '%s' "$GITHUB_REF_NAME" | sed 's|^beta/||; s|[^A-Za-z0-9._-]|-|g')"
+          fi
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          echo "Image tag: $tag"
+
       - name: Unit tests
         run: PYTHONPATH=src python3 -m unittest discover -s tests
 
@@ -58,7 +73,7 @@ jobs:
       - name: Is there anything new to build?
         id: changed
         run: |
-          current=$(skopeo inspect --no-tags --retry-times 3 --override-os linux "docker://$IMAGE:${{ matrix.release }}" 2>/dev/null \
+          current=$(skopeo inspect --no-tags --retry-times 3 --override-os linux "docker://$IMAGE:${{ steps.tag.outputs.tag }}" 2>/dev/null \
             | python3 -c 'import json,sys; l=json.load(sys.stdin)["Labels"]; print(l.get("org.surfaceoverdrive.base-digest",""), l.get("org.surfaceoverdrive.source-sha",""))' || true)
           wanted="${{ steps.detect.outputs.digest }} ${{ github.sha }}"
           if [ "$current" = "$wanted" ] && [ "${{ inputs.force }}" != "true" ]; then
@@ -108,15 +123,16 @@ jobs:
             --build-arg "KVER=${{ steps.detect.outputs.KVER }}" \
             --build-arg "BASE_DIGEST=${{ steps.detect.outputs.digest }}" --build-arg "SOURCE_SHA=${{ github.sha }}" \
             --secret "id=modkey,src=$RUNNER_TEMP/key/key.pem" --secret "id=modcert,src=$RUNNER_TEMP/key/cert.der" \
-            -t "$IMAGE:${{ matrix.release }}" .
+            -t "$IMAGE:${{ steps.tag.outputs.tag }}" .
           rm -rf "$RUNNER_TEMP/key"
 
       - name: Publish
-        if: steps.changed.outputs.build == 'true' && steps.key.outputs.ready == 'true' && github.ref == 'refs/heads/main'
+        if: steps.changed.outputs.build == 'true' && steps.key.outputs.ready == 'true' && (github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/heads/beta/'))
         run: |
           echo "${{ secrets.GITHUB_TOKEN }}" | podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          tag="${{ steps.tag.outputs.tag }}"
           stamp=$(date -u +%Y%m%d)
-          podman tag "$IMAGE:${{ matrix.release }}" "$IMAGE:${{ matrix.release }}-$stamp"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then podman tag "$IMAGE:$tag" "$IMAGE:$tag-$stamp"; fi
           # the registry now and then refuses a layer upload (HTTP 400 after minutes): try again before giving up
           push() {
             for attempt in 1 2 3 4; do
@@ -125,11 +141,11 @@ jobs:
             done
             return 1
           }
-          push "$IMAGE:${{ matrix.release }}"
-          push "$IMAGE:${{ matrix.release }}-$stamp"
+          push "$IMAGE:$tag"
+          if [ "$GITHUB_REF" = "refs/heads/main" ]; then push "$IMAGE:$tag-$stamp"; fi
 
       - name: Open or update an Issue when the build failed
-        if: failure()
+        if: failure() && github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
@@ -145,7 +161,7 @@ jobs:
           fi
 
       - name: Close the Issue when the build works again
-        if: success() && steps.changed.outputs.build == 'true' && steps.key.outputs.ready == 'true'
+        if: success() && github.ref == 'refs/heads/main' && steps.changed.outputs.build == 'true' && steps.key.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |

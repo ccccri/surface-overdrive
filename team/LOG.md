@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-14 — claude — GitHub-first: rules without OpenCode, CI builds beta branches
+**Request:** The owner asked whether the project can go on from the cloud with the PC off, files on GitHub; to drop OpenCode and the team ritual from the rules; and to set up a branch for experiments such as face unlock.
+**Done:** `AGENTS.md` and `CLAUDE.md` rewritten (new §0 "Where you run: PC or cloud", branch `beta/<name>` flow, no handoff ritual); global rules and memory cleaned (outside the repository); `.github/workflows/build-image.yml`:
+pushes to `beta/**` build and publish `:beta-<name>`, Issues and dated tags only for `main`. D-036.
+**Verified:** the workflow YAML parses and the step conditions read as intended; the unit tests pass. The beta path of the workflow has NOT run yet; the first beta push is its test.
+**Not done / open:** `tools/handoff.py`, `opencode.json` and `tools/dev/oc_job.py` are left in place, unused; delete them if wanted. The repositories of other projects (woa, ...) still have the old rules.
+**Next:** first beta build (see the next entry if one exists); face unlock T-23/T-29 continues on `beta/enroll-rgb-preview`.
+
 ## 2026-12-12 — claude — Redeploy, 4 s hold, tap tolerance, OpenVINO sandbox bench
 **Request:** tablet rebooted: reapply; try OpenVINO in a sandbox so benchmarks are comparable; edit-mode hold 4 s everywhere; touch
 misses taps (make it easy and system-wide); faster lock, faster rotation; later, spoofing tests.

@@ -134,3 +134,10 @@ offered after it. Our own block (faillock preauth, then `pam_gaze.so` with `[suc
 **D-035 · 2026-12-10 · Agent — Spectacle records MP4 (H.264) by default (`/etc/xdg/spectaclerc`).** Its default, WebM/VP9, has no hardware encoder on
 the Surface Go's chip: the Pentium encoded it in software, fell behind and after ~20 s dropped every frame while the file kept growing (the owner's
 reinstall recordings). H.264 through VA-API runs at 4.5x real time on the tablet. The owner can still pick another format in Spectacle.
+
+**D-036 · 2026-12-14 · Owner — Development must be continuable from GitHub alone; OpenCode is dropped; experiments are built by CI from `beta/*` branches.**
+The owner wants to keep working from the cloud or a phone while the PC is off, with every file on GitHub. OpenCode, the start/end ritual of `tools/handoff.py` and the lock are no longer used (`AGENTS.md`, `CLAUDE.md`
+and the global rules were rewritten; `team/` stays as project notes). The CI workflow now also builds pushes to `beta/<name>` and publishes `ghcr.io/ccccri/surface-overdrive:beta-<name>` (no dated tag, no daily
+rebuild, no Issue); the tablet tries it with `rpm-ostree rebase` and returns to `:45` afterwards. This supersedes D-026 and D-027 (two agents taking turns, the shared tool) and, for what must be tried on the tablet,
+adds a route next to D-031's overlay: a cloud session cannot reach the tablet, so it hands the owner commands to paste on the PC.
+
