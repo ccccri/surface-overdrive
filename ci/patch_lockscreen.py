@@ -8,6 +8,11 @@ changes the lock screen so that after a touch
   - it stays for as long as the on-screen keyboard is open or something is typed, as it does with a mouse over the screen.
 It also adds Restart, Shut Down and Log Out to the actions of the lock screen (Plasma offers Sleep and Switch User only).
 
+Face unlock looks before the swipe (PRESCAN): with only the clock on screen, the face authenticator (Gaze, through the
+noninteractive PAM stack) is started every 2.5 s for a minute after the lock and after the prompt hides. A face found then does
+not open the session by itself: it opens at the swipe, as on a phone, for 10 s. Gaze's messages do not raise the prompt
+meanwhile. Locking while looking at the screen therefore does not unlock it again (owner, 2026-12-11).
+
 The file belongs to Fedora's plasma-desktop package, so it is edited in the image build. When its layout changes the file is left as it
 is and the build goes on with a warning: the lock screen then behaves like the stock one.
 
@@ -162,6 +167,79 @@ CHANGES = [
 ]
 
 
+PRESCAN_MARK = "prescanOn"
+PRESCAN = [
+    ("""        lockScreenRoot.uiVisible = true
+    }
+
+    property string pendingPassword
+""",
+     """        // Surface Overdrive: while face unlock looks before the swipe, its messages do not raise the prompt
+        if (!lockScreenRoot.prescanOn || lockScreenRoot.touched) {
+            lockScreenRoot.uiVisible = true
+        }
+    }
+
+    property string pendingPassword
+"""),
+    ("""            authenticator.stopAuthenticating()
+
+            if (!lockScreenUi.expectingPrompt) {
+""",
+     """            authenticator.stopAuthenticating()
+            // Surface Overdrive: a face found before the swipe opens the session at the swipe (prescan below)
+            if (!lockScreenRoot.uiVisible && !authenticator.hadPrompt) {
+                lockScreenRoot.faceReady = true;
+                faceReadyEnd.restart();
+                return;
+            }
+
+            if (!lockScreenUi.expectingPrompt) {
+"""),
+    ("""            if (uiVisible) {
+                authenticator.startAuthenticating();
+            } else {
+                authenticator.stopAuthenticating();
+            }
+""",
+     """            if (uiVisible && faceReady) {
+                Qt.quit();      // Surface Overdrive: the face was found before the swipe
+                return;
+            }
+            if (uiVisible) {
+                authenticator.startAuthenticating();
+            } else {
+                // Surface Overdrive: the prompt hid: face unlock goes on looking for a minute (prescan), the rest stops
+                prescanOn = true;
+                prescanEnd.restart();
+            }
+"""),
+    ("""            onTriggered: authenticator.startAuthenticating()
+        }
+""",
+     """            onTriggered: authenticator.startAuthenticating()
+        }
+        // Surface Overdrive: face unlock before the swipe, every 2.5 s, for a minute after the lock or after the prompt hid
+        property bool prescanOn: true
+        property bool faceReady: false
+        Timer { id: prescanEnd; interval: 60000; running: true; onTriggered: lockScreenRoot.prescanOn = false }
+        Timer { id: faceReadyEnd; interval: 10000; onTriggered: lockScreenRoot.faceReady = false }
+        Timer {
+            interval: 2500
+            repeat: true
+            triggeredOnStart: true
+            running: lockScreenRoot.prescanOn && !lockScreenRoot.uiVisible && !lockScreenRoot.faceReady && !authenticator.unlocked
+            onTriggered: authenticator.startAuthenticating()
+            onRunningChanged: {
+                if (!running && !lockScreenRoot.uiVisible && !lockScreenRoot.faceReady) {
+                    authenticator.stopAuthenticating();
+                }
+            }
+        }
+"""),
+]
+
+
 def keyboard_names(text, new):
     """Plasma 6.8 replaced the lock screen's on-screen keyboard loader (inputPanel) with KWin's keyboard."""
     if "inputPanel" not in text:
@@ -172,7 +250,11 @@ def keyboard_names(text, new):
 def patch(text):
     """The changed text, or None when the file does not look like the one this was written for. A change is one (old, new)
     pair or a list of alternatives for different Plasma versions, the first that fits is taken."""
-    if MARK in text:
+    # face unlock before the swipe: all of it or nothing (the rest of the patch does not depend on it)
+    if PRESCAN_MARK not in text and all(text.count(old) == 1 for old, _ in PRESCAN):
+        for old, new in PRESCAN:
+            text = text.replace(old, new)
+    if MARK in text and "property bool touched" in text:
         return text                                   # already done
     for change in CHANGES:
         options = change if isinstance(change, list) else [change]

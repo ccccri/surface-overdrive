@@ -16,6 +16,14 @@ class LockScreenPatch(unittest.TestCase):
         self.assertIn("if (!touched)", once)
         self.assertEqual(patch_lockscreen.patch(once), once)
 
+    def test_face_unlock_waits_for_the_swipe(self):
+        stock = "MouseArea {\n" + "".join(old for old, _ in patch_lockscreen.PRESCAN) + STOCK[len("MouseArea {\n"):]
+        once = patch_lockscreen.patch(stock)
+        self.assertIn("lockScreenRoot.faceReady = true;", once)
+        self.assertIn("if (uiVisible && faceReady)", once)
+        self.assertIn("interval: 2500", once)
+        self.assertEqual(patch_lockscreen.patch(once), once)
+
     def test_leaves_an_unknown_layout_alone(self):
         self.assertIsNone(patch_lockscreen.patch("MouseArea { }\n"))
 

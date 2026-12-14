@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-10 by claude
+**Last updated:** 2026-12-14 by claude
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -39,9 +39,11 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [x] T-24 user — ssh key for the tablet restored (2026-12-07).
 - [x] T-26 user — Yes (2026-12-07): newest Gaze from its maker's repository, build stops on a mismatch (D-029).
 - [~] T-27 user — Update, restart, turn face unlock on, enroll and try it (`team/USER_STEPS.md`). First try 2026-12-07: enrolled with IR only, LED not seen; again after the second round.
-- [~] T-29 claude — Face unlock speed: tracked embedding works (1.3-1.5 s from camera open, measured 2026-12-10). Fast mode needs the small recognizer
-      w600k_mbf (not on the tablet: download asked).
-      Then the owner's optional mode: unlock on one frame with the small recognizer, keep checking a few seconds after, back to the lock screen if it fails.
+- [~] T-29 claude — Face unlock speed. Fast unlock (beta Gaze patch, env GAZE_SURFACE_FAST_UNLOCK=1) works for the owner: 0.4-0.5 s;
+      quick relock + scan on the clock screen installed, not yet judged. Bench sandbox: tools/dev/bench (KNOWLEDGE "Model bench").
+      Next: accuracy of w600k_r50 int8 on real faces (216 ms in OpenVINO vs 634 ms); spoofing tests with the owner (printed photo, phone).
+- [ ] T-35 claude — Lock is slow to show (black ~2 s, greeter QML alone 1.2 s; QML cache does not help) and rotation feels slow:
+      needs a recording to see where the time goes.
 - [ ] T-30 claude — Admin prompt (polkit) that shows the face or the camera while Gaze looks (owner's idea, 2026-12-10).
 - [~] T-31 agent — Spectacle recordings stalled after ~20 s: VP9 in software. MP4/H.264 default shipped (D-035); a whole recording not yet made.
 - [ ] T-33 claude — Floating keyboard and windows avoid each other (owner, 2026-12-10); kwinrc has OverlayVirtualKeyboardOnWindows=true for the docked one.

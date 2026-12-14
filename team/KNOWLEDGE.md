@@ -296,3 +296,52 @@ then sees no camera and `overdrivectl status` says "missing: rear, front". Not a
   ("turn left" needed the right). A `videoflip video-direction=horiz` after `libcamerasrc` fixes it (test build of gazed, 2026-12-08).
 - Never write a file with `open(p, "w").write(f(open(p).read()))`: the "w" truncates before the read. It emptied /etc/gaze/config.toml once (2026-12-08).
 
+
+## Model bench (2026-12-12, claude, T-29)
+
+Sandbox: `tools/dev/bench/` (Containerfile: Fedora 45 + gazed's runtime libs + onnxruntime-openvino + OpenVINO; `openvino_bench.py`;
+`quantize.py`). Run with podman on the tablet, `--network none`, models mounted read-only; gazed's bench mode
+(GAZE_SURFACE_BENCH=<dir>, GAZE_SURFACE_THREADS, GAZE_SURFACE_BENCH_EP/_DEVICE; beta patch) times ONNX Runtime.
+Median per call, Surface Go (Pentium 4415Y), dummy input:
+
+| model | ORT CPU 4 thr | ORT 2 thr | OpenVINO CPU |
+|---|---|---|---|
+| det_500m 320 | 22.9 | 24.5 | 28.9 |
+| w600k_mbf | 51.4 | 51.0 | 97.0 |
+| w600k_mbf int8 QDQ | 79.6 | 77.3 | 76.3 |
+| w600k_r50 | 638 | 747 | 594 |
+| w600k_r50 int8 QDQ | 459 | 393 | **216** |
+| open_closed_eye | 0.3 | 0.4 | 0.5 |
+
+- OpenVINO sees no GPU on the HD 615: Fedora has no OpenCL runtime for Gen9.
+- Gaze cannot use Fedora's onnxruntime-openvino as is: loading a model aborts in protobuf ("File already exists in database:
+  onnx/onnx-ml.proto", ORT and OpenVINO's ONNX frontend both register it). OpenVINO directly (python/C++) works.
+- Dynamic int8 is slower than float (ConvInteger). QDQ needs opset 13 and per-tensor weights (per-channel failed).
+- int8 accuracy on real faces is not checked yet: needed before any use.
+- Lock screen: kscreenlocker_greet sets QML_DISABLE_DISK_CACHE; forcing a cache (QML_FORCE_DISK_CACHE + QML_DISK_CACHE_PATH) did
+  not make its first frame faster (1.16 s vs 1.24 s), and the wallpaper does not matter either (image 1.09-1.24 s, plain 1.07-1.15 s).
+
+## Model bench (2026-12-12, claude, T-29)
+
+Sandbox: `tools/dev/bench/` (Containerfile: Fedora 45 + gazed's runtime libs + onnxruntime-openvino + OpenVINO; `openvino_bench.py`;
+`quantize.py`). Run with podman on the tablet, `--network none`, models mounted read-only; gazed's bench mode
+(GAZE_SURFACE_BENCH=<dir>, GAZE_SURFACE_THREADS, GAZE_SURFACE_BENCH_EP/_DEVICE; beta patch) times ONNX Runtime.
+Median ms per call, Surface Go (Pentium 4415Y), dummy input:
+
+| model | ORT CPU 4 thr | ORT 2 thr | OpenVINO CPU |
+|---|---|---|---|
+| det_500m 320 | 22.9 | 24.5 | 28.9 |
+| w600k_mbf | 51.4 | 51.0 | 97.0 |
+| w600k_mbf int8 QDQ | 79.6 | 77.3 | 76.3 |
+| w600k_r50 | 638 | 747 | 594 |
+| w600k_r50 int8 QDQ | 459 | 393 | **216** |
+| open_closed_eye | 0.3 | 0.4 | 0.5 |
+
+- OpenVINO sees no GPU on the HD 615: Fedora has no OpenCL runtime for Gen9.
+- Gaze cannot use Fedora's onnxruntime-openvino as is: loading a model aborts in protobuf ("File already exists in database:
+  onnx/onnx-ml.proto"). OpenVINO directly (python/C++) works.
+- Dynamic int8 is slower than float (ConvInteger). QDQ needs opset 13 and per-tensor weights (per-channel failed).
+- int8 accuracy on real faces is not checked yet: needed before any use.
+- Lock screen: kscreenlocker_greet sets QML_DISABLE_DISK_CACHE; forcing a cache (QML_FORCE_DISK_CACHE + QML_DISK_CACHE_PATH) did
+  not make its first frame faster (1.16 s vs 1.24 s); the wallpaper does not matter either (image 1.09-1.24 s, plain 1.07-1.15 s).
+- Touch: Qt's StartDragDist (kdeglobals [KDE]) is also the tap/drag threshold for touch; 10 was under 2 mm at 145%.

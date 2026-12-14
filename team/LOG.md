@@ -20,6 +20,65 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-14 — claude — GitHub-first: rules without OpenCode, CI builds beta branches
+**Request:** The owner asked whether the project can go on from the cloud with the PC off, files on GitHub; to drop OpenCode and the team ritual from the rules; and to set up a branch for experiments such as face unlock.
+**Done:** `AGENTS.md` and `CLAUDE.md` rewritten (new §0 "Where you run: PC or cloud", branch `beta/<name>` flow, no handoff ritual); global rules and memory cleaned (outside the repository); `.github/workflows/build-image.yml`:
+pushes to `beta/**` build and publish `:beta-<name>`, Issues and dated tags only for `main`. D-036.
+**Verified:** the workflow YAML parses and the step conditions read as intended; the unit tests pass. The beta path of the workflow has NOT run yet; the first beta push is its test.
+**Not done / open:** `tools/handoff.py`, `opencode.json` and `tools/dev/oc_job.py` are left in place, unused; delete them if wanted. The repositories of other projects (woa, ...) still have the old rules.
+**Next:** first beta build (see the next entry if one exists); face unlock T-23/T-29 continues on `beta/enroll-rgb-preview`.
+
+## 2026-12-12 — claude — Redeploy, 4 s hold, tap tolerance, OpenVINO sandbox bench
+**Request:** tablet rebooted: reapply; try OpenVINO in a sandbox so benchmarks are comparable; edit-mode hold 4 s everywhere; touch
+misses taps (make it easy and system-wide); faster lock, faster rotation; later, spoofing tests.
+**Done:** redeploy (script fixed: current gazed, dim fix, prompt script, 4 s panel, kdeglobals). Hold 4 s on desktop and panel.
+/etc/xdg/kdeglobals StartDragDist=20. Bench sandbox in tools/dev/bench; results in KNOWLEDGE "Model bench": OpenVINO CPU makes r50
+int8 216 ms (ORT 393-459, float 634) but Gaze cannot load Fedora's ORT-OpenVINO (protobuf abort); no GPU.
+Lock: greeter QML 1.2 s; QML cache and wallpaper do not change it. Rotation not measured.
+**Owner said:** PIN pad perfect, admin prompt fitting perfect, keyboard better but still glitches sometimes, keyboard button in the
+panel "to refine later", fast unlock works very well.
+**Next:** int8 accuracy; spoofing tests; recordings of lock and rotation; keyboard glitch details.
+
+## 2026-12-12 — claude — Redeploy, 4 s hold, tap tolerance, OpenVINO sandbox bench
+**Request:** tablet rebooted: reapply; try OpenVINO in a sandbox so benchmarks are comparable; edit-mode hold 4 s everywhere; touch
+misses taps (make it easy and system-wide); faster lock, faster rotation; later, spoofing tests.
+**Done:** redeploy (script fixed: current gazed, dim fix, prompt script, 4 s panel, kdeglobals). Hold 4 s on desktop and panel.
+/etc/xdg/kdeglobals StartDragDist=20 (taps lost as drags). Bench sandbox in tools/dev/bench; results in KNOWLEDGE "Model bench":
+OpenVINO CPU makes r50 int8 216 ms (ORT 393-459, float 634) but Gaze cannot load Fedora's ORT-OpenVINO (protobuf abort); no GPU.
+Lock: greeter QML 1.2 s, QML cache and wallpaper do not change it. Rotation not measured.
+**Owner said:** PIN pad perfect, admin prompt fitting perfect, keyboard better but still glitches sometimes, keyboard button in the
+panel "to refine later", fast unlock works very well.
+**Next:** int8 accuracy; spoofing tests; recordings of lock and rotation; keyboard glitch details.
+
+## 2026-12-11 — claude — Fast unlock: lock again at once, scan before the swipe, model benchmark
+**Request:** relocking after a failed fast unlock is slow (black screen, long wait); scan already on the clock screen (lower rate) so the
+swipe opens at once; "try all techniques and model combinations, see which is fastest".
+**Measured (owner's tries):** fast unlock 0.42-0.50 s from camera open; full confirmation 1.1-2.8 s after; relock waited the whole 5 s,
+then the greeter took ~1 s.
+**Done:** gazed: after a fast unlock, face gone 0.7 s or two non-matching usable faces -> lock at once; deadline 4 s (beta patch).
+Lock screen (`ci/patch_lockscreen.py` PRESCAN, all-or-nothing): with the clock only, startAuthenticating every 2.5 s for 60 s after the
+lock / after the prompt hides; a face success then sets faceReady (10 s) and the session opens at the swipe (Qt.quit on uiVisible);
+Gaze messages do not raise the prompt while prescanning. Installed on the tablet (overlay); not seen on a real lock.
+Bench mode (GAZE_SURFACE_BENCH, GAZE_SURFACE_THREADS) in the beta patch.
+**Bench (tablet, ORT 1.26 CPU, dummy input, median):** det_500m 320: 22.8 ms (4 thr) / 24.2 (2) / 41.2 (1); at 256: 15.5, 224: 12.1,
+160: 7.1. w600k_mbf: 51 / 51 / 92. w600k_r50: 634 / 745 / 1465 (load 2.6 s). Dynamic int8 is SLOWER (mbf 120, r50 720: ConvInteger).
+Static QDQ int8 needed opset 13 and per-tensor (per-channel failed after conversion); timing not done: the tablet dropped off the network.
+Quantizing in a fedora:45 container needs `import onnx.reference` before onnxruntime (Fedora schema clash) and python3-sympy.
+GPU: Fedora has onnxruntime-openvino and the OpenVINO GPU plugin, but the HD 615 (Gen9) needs Intel's legacy OpenCL runtime, which Fedora
+does not ship (intel-compute-runtime 26.x is Gen12+): GPU unlikely. OpenVINO's CPU plugin is untried (needs ~120 MB of packages: ask).
+**Next:** time QDQ int8 (and accuracy on real faces before any use); ask about OpenVINO CPU; owner tries prescan + quick relock.
+
+## 2026-12-11 — claude — Fast unlock (T-29), on the beta branch
+**Request:** "passiamo allo sblocco veloce"; the owner approved downloading Gaze's small recognizer pack (buffalo_sc.zip, InsightFace v0.7).
+**Done:** gazed `overdrive_fast.rs` (patch item 10, beta/enroll-rgb-preview), on only with `GAZE_SURFACE_FAST_UNLOCK=1`. Lock screen only:
+one usable IR frame, small recognizer w600k_mbf (cosine >= 0.5 to the user's small-model templates), IR anti-spoof score on that frame,
+attention if required -> Success at once. The IR thread keeps the camera (its own stop flag) and runs the normal path; a confirmed
+match+liveness ends it; otherwise `PostCheck` (Drop) runs `loginctl lock-sessions` after 5 s / stream end / error. Templates: after each
+normal confirmed verify the same frame is embedded by the small model; in memory only (max 8), gone at gazed restart (first unlock is
+normal). Tablet: pack downloaded by Gaze (sha-checked), model loaded ("fast unlock ready"); /run drop-in 61-fast-unlock.conf, also in
+/var/tmp/so-deploy11/redeploy.sh.
+**Not seen:** an actual fast unlock; the relock path. Image: the env drop-in is not in the image yet (decide with the owner after trying).
+
 ## 2026-12-11 — claude — Admin prompt fits its content (KWin script); floating keyboard first-tap flash
 **Request:** the admin prompt was cut again by Gaze's message; with a size rule it stayed tall after closing the message: it must fit
 the content. The keyboard is "still slightly buggy" (owner's recording; the jumping in it was the owner dragging it).
