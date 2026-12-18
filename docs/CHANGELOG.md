@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-18
 
+- **The PIN keypad and the pattern dots keep their size:** they are sized again only when the screen turns or its layout
+  moves, never because a message appears (they shrank now and then). Tried in a hidden copy of the lock screen on the tablet;
+  not yet seen on the real screens.
 - **Face unlock (Gaze) removed from the image, everywhere**, to start again from scratch (owner): no Gaze packages, daemon,
   System Settings page or ONNX Runtime; no infrared bridge, virtual camera module or infrared camera in the camera app; the lock
   screen no longer looks for a face before the swipe; `overdrivectl face` is gone. The lock and login screens take the password,

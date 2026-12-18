@@ -321,6 +321,31 @@ Median per call, Surface Go (Pentium 4415Y), dummy input:
 - Lock screen: kscreenlocker_greet sets QML_DISABLE_DISK_CACHE; forcing a cache (QML_FORCE_DISK_CACHE + QML_DISK_CACHE_PATH) did
   not make its first frame faster (1.16 s vs 1.24 s), and the wallpaper does not matter either (image 1.09-1.24 s, plain 1.07-1.15 s).
 
+
+### Model bench, second round (2026-12-18, claude): many runs, threads, engines
+
+`tools/dev/bench/run_all.sh` (ORT through gazed's bench mode, 3 repetitions x 1/2/4 threads; ORT library saved from Gaze 0.6.2
+to /var/tmp/ovbench/ort on the tablet) and `ov_stats.py` (OpenVINO, 60 runs, 20 for r50). On mains, `balanced` profile.
+Repetitions differ by under 2%. Median ms per call:
+
+| model | ORT 1 thr | ORT 2 thr | ORT 4 thr | OV 1 thr | OV 2 thr | OV 4 thr |
+|---|---|---|---|---|---|---|
+| det_500m 160 | | | | 9.6 | 5.6 | 5.6 |
+| det_500m 224 | | | | 18.1 | 9.9 | 9.9 |
+| det_500m 256 | | | | 24.9 | 12.9 | 13.1 |
+| det_500m 320 | 40.1 | 21.8 | 21.4 | 36.0 | 19.2 | 19.1 |
+| det_500m 480 / 640 | | | | 79.8 / 141.6 | 41.7 / 73.7 | 41.7 / 73.0 |
+| w600k_mbf | 90.4 | 50.2 | 51.2 | 88.6 | 45.6 | 45.5 |
+| w600k_mbf int8 QDQ | 110.6 | 68.0 | 69.6 | 84.7 | 48.6 | 48.5 |
+| w600k_r50 | 1467 | 748 | 635-647 | 1161 | 590 | 590 |
+| w600k_r50 int8 QDQ | 705 | 398 | 418 | 417 | 216 | 216 |
+| open_closed_eye | 0.3 | 0.2 | | 0.4 | 0.3 | 0.3 |
+
+- The Pentium 4415Y has 2 cores / 4 threads: beyond 2 threads nothing is gained (ORT r50 float is the one exception, 635 vs 748).
+- flir_ir_liveness fails in both engines with a fixed 128x128 input (its input shape is not square 128: to read from the model).
+- Model load: r50 float 2.5 s in ORT, 0.75 s in OpenVINO; int8 models load slower in OpenVINO (1.1-1.8 s, once per gazed start).
+- Still open: accuracy (needs a face set, e.g. LFW pairs; no faces of the owner in the repo, ever).
+
 ## Model bench (2026-12-12, claude, T-29)
 
 Sandbox: `tools/dev/bench/` (Containerfile: Fedora 45 + gazed's runtime libs + onnxruntime-openvino + OpenVINO; `openvino_bench.py`;

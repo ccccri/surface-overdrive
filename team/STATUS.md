@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-18 by claude
+**Last updated:** 2026-12-18 by claude (pad size, bench round 2)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -11,8 +11,9 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 **Gaze removed (2026-12-18, owner):** main has no face unlock at all (tag `gaze-v1-archive` keeps the old work, incl. the
 `beta/enroll-rgb-preview` patch, bench numbers in KNOWLEDGE "Model bench"). On the tablet Gaze was turned off by hand and its data moved aside
-(/etc/gaze.off-20261218, /var/lib/gaze.off-20261218: delete once the owner agrees). Next: the owner upgrades to the image without Gaze and checks
-the PIN/pattern; then face unlock again from zero (T-23 anew), comparing the variants (models, OpenVINO, int8, fast unlock).
+(deleted with the owner's yes). Pad size fixed in 8b744fd (sized on geometry changes only). Next: the owner upgrades and checks the PIN/pattern;
+speed bench round 2 done (KNOWLEDGE); accuracy on LFW waits for the owner's yes to download it; then a model choice, Gaze back on a beta branch,
+real unlock and spoofing tests (T-23 anew).
 Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`, owner removes it).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen

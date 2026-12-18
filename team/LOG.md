@@ -20,6 +20,21 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-18 — claude — Unlock pad keeps its size; model bench, second round
+**Request:** "il tastierino del pin barra del pattern continua a rimpicciolirsi"; delete the moved Gaze data (yes); "un piccolo benchmark con
+tante prove per vedere quali modelli funzionano meglio sul Surface", then reinstall Gaze and test real unlocks.
+**Done:** `ci/patch_unlock_pad.py`: the pad's room is no longer a binding on the messages; it is taken 200 ms after the window size, the place
+of the prompt column or the user list change (and when the pad comes up). Test updated. On the tablet: /etc/gaze.off-20261218 and
+/var/lib/gaze.off-20261218 deleted (owner's yes); /var/cache/gaze (models only) kept for the bench; Gaze's libonnxruntime.so copied to
+/var/tmp/ovbench/ort. Bench: `tools/dev/bench/run_all.sh` + `ov_stats.py`, results in KNOWLEDGE "Model bench, second round".
+**Verified:** unit tests (293 OK). The pad fix ran in a copy of the lock screen off-screen on the tablet (kscreenlocker_greet --testing,
+QT_QPA_PLATFORM=offscreen, XDG_DATA_DIRS pointing at a copy of the shell, warnings in the user journal): one room value (373), the same as the
+old binding's last one, no QML errors. **Not seen** on the real lock or login screen (needs the next image); the actual trigger of the owner's
+shrink was not reproduced.
+**Not done / open:** accuracy of the models (int8 vs float, mbf vs r50) needs a face set: asked the owner to allow LFW (lfw.tgz + pairs.txt,
+figshare, ~175 MB). Then the choice of a model, Gaze back on a beta branch, real unlock and spoofing tests.
+**Next:** owner: upgrade to the image with 8b744fd and look at the pad; agent: LFW accuracy if allowed.
+
 ## 2026-12-18 — claude — Gaze removed from everything
 **Request:** "togliere completamente Gaze da tutto ... una build senza Gaze in assoluto ... solamente il pin nostro con il trascinamento o il pad
 numerico"; then restart face unlock from zero with all variants.
