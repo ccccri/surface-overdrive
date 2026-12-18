@@ -2,6 +2,14 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-18
+
+- **Face unlock (Gaze) removed from the image, everywhere**, to start again from scratch (owner): no Gaze packages, daemon,
+  System Settings page or ONNX Runtime; no infrared bridge, virtual camera module or infrared camera in the camera app; the lock
+  screen no longer looks for a face before the swipe; `overdrivectl face` is gone. The lock and login screens take the password,
+  the PIN or the pattern. Everything that was there is the git tag `gaze-v1-archive`. On the tablet, Gaze was turned off by hand
+  first and its settings and face data were moved aside (/etc/gaze.off-20261218, /var/lib/gaze.off-20261218).
+
 ## 2026-12-12
 
 - **Edit mode after a 4 s hold** on the desktop and on the panel (was 2 s; the owner's choice). Installed on the tablet; not yet tried.

@@ -157,10 +157,9 @@ TARGETS = {
              "    readonly property alias mainPasswordBox: passwordBox\n"
              "    %s the PIN or pattern pad is in use (the lock screen hides its keyboard button then, see lockscreen-footer)\n"
              "    readonly property bool overdrivePadActive: overdrivePad.padActive\n" % MARK),
-            # Gaze answers through the lock screen's fingerprint stack, so Plasma offered a fingerprint reader the Surface has
-            # not; the owner wants no line there at all (2026-12-10): face unlock works without being told
+            # the Surface has no fingerprint reader, yet Plasma can offer one; the owner wants no line there at all (2026-12-10)
             ("        kind: ScreenLocker.Authenticator.Fingerprint\n",
-             "        kind: ScreenLocker.Authenticator.Fingerprint\n        visible: false %s no fingerprint reader; face unlock needs no hint\n" % MARK),
+             "        kind: ScreenLocker.Authenticator.Fingerprint\n        visible: false %s no fingerprint reader\n" % MARK),
             ("    component FailableLabel : PlasmaComponents3.Label {\n",
              LOADER % dict(mark=MARK, pad=PAD, user='""', users="sessionManager.userList", login="sessionManager.startLogin()",
                            auth="authenticator",

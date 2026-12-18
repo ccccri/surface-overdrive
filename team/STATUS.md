@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-14 by claude
+**Last updated:** 2026-12-18 by claude
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -9,10 +9,11 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Face unlock (T-23) is first.** Tablet reinstalled 2026-12-10 (IP .198), face for sudo/polkit on main (D-034). In the tablet's overlay now: beta
-`beta/enroll-rgb-preview` gazed+KCM (front camera picture, oval mark, no bars, tracked embedding for speed), bridge, over-ssh. Owner to try enrollment,
-sudo, lock-screen speed, floating keyboard on a prompt; then merge the beta. Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`,
-owner removes it). Then T-29, T-30, T-32, Bazaar (T-28).
+**Gaze removed (2026-12-18, owner):** main has no face unlock at all (tag `gaze-v1-archive` keeps the old work, incl. the
+`beta/enroll-rgb-preview` patch, bench numbers in KNOWLEDGE "Model bench"). On the tablet Gaze was turned off by hand and its data moved aside
+(/etc/gaze.off-20261218, /var/lib/gaze.off-20261218: delete once the owner agrees). Next: the owner upgrades to the image without Gaze and checks
+the PIN/pattern; then face unlock again from zero (T-23 anew), comparing the variants (models, OpenVINO, int8, fast unlock).
+Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`, owner removes it).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen
 (`team/USER_STEPS.md` 2) and the camera stall in daylight (3). Agent: T-20(b) start/stop stress and T-07/T-08 on the tablet when the owner is not using it;

@@ -20,6 +20,18 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-18 — claude — Gaze removed from everything
+**Request:** "togliere completamente Gaze da tutto ... una build senza Gaze in assoluto ... solamente il pin nostro con il trascinamento o il pad
+numerico"; then restart face unlock from zero with all variants.
+**Tablet (before):** image 45.20261217.0, Gaze 0.6.2 wired into sudo, polkit-1, kde-fingerprint and plasmalogin PAM; gazed + irbridge active.
+**Done on the tablet:** face off (helper + gaze-kde-pam disable), gazed and irbridge disabled and stopped, no pam_gaze left in /etc/pam.d, sudo works;
+/etc/gaze and /var/lib/gaze moved to *.off-20261218.
+**Done in the repo:** tag `gaze-v1-archive`; Containerfile without v4l2loopback, gaze, gazekcm, irbridge stages and the Gaze install; removed
+ci/build_gaze.sh, patch_gaze.py, ci/gaze, gundulabs repo files, patches/gaze, build_v4l2loopback.sh, ir/, irbridge service, IR udev rule,
+wireplumber IR node, face helper, over-ssh, face polkit action, src/overdrive/face.py, `overdrivectl face`, the camera app's infrared camera,
+the lock-screen prescan, Gaze lines in the welcome pages; tests adjusted (293 OK). tools/dev/bench kept (dev only).
+**Next:** CI build, owner upgrades and tries PIN/pattern; delete the moved Gaze data once agreed.
+
 ## 2026-12-14 — claude — GitHub-first: rules without OpenCode, CI builds beta branches
 **Request:** The owner asked whether the project can go on from the cloud with the PC off, files on GitHub; to drop OpenCode and the team ritual from the rules; and to set up a branch for experiments such as face unlock.
 **Done:** `AGENTS.md` and `CLAUDE.md` rewritten (new §0 "Where you run: PC or cloud", branch `beta/<name>` flow, no handoff ritual); global rules and memory cleaned (outside the repository); `.github/workflows/build-image.yml`:

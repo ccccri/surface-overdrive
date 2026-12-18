@@ -35,11 +35,10 @@ Page {
 
         Repeater {
             model: [
-                ["overdrive-camera", "The cameras", "Our own tuning and calibration, a camera app with photos and videos, the infrared camera too, and every app and browser can use them"],
+                ["overdrive-camera", "The cameras", "Our own tuning and calibration, a camera app with photos and videos, and every app and browser can use them"],
                 ["preferences-desktop-sound", "Sound", "Louder speakers, an equalizer for every output and a microphone that filters out the noise"],
                 ["preferences-desktop-tablet", "Pen and touch", "Pressure and tilt, no fake battery, on-screen keyboard for passwords, swipe up for the launcher"],
                 ["preferences-desktop-user-password", "PIN or pattern", "Unlock the screen and log in with a PIN or a 9-dot pattern, next to the password"],
-                ["camera-web", "Face unlock", "Look at the tablet to unlock it, even in the dark: the infrared camera and light Windows Hello used. Turn it on in System Settings > Gaze"],
                 ["overdrive-nfc", "NFC and sensors", "Tags read and shown, light and motion sensors, volume buttons that repeat"]
             ]
             delegate: RowLayout {

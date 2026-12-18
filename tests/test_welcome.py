@@ -50,7 +50,7 @@ class WelcomeTest(unittest.TestCase):
         for key in ("maximizehoriz", "maximizevert"):
             self.assertEqual(rule[key], "true")
             self.assertEqual(rule[key + "rule"], "3")       # apply initially
-            self.assertEqual(rules["surface-overdrive-kcmshell"][key], "true")     # pages opened alone (Gaze Settings)
+            self.assertEqual(rules["surface-overdrive-kcmshell"][key], "true")     # pages opened alone
 
 
 if __name__ == "__main__":
