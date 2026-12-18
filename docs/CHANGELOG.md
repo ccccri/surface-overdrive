@@ -4,9 +4,13 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-18
 
-- **The PIN keypad and the pattern dots keep their size:** they are sized again only when the screen turns or its layout
-  moves, never because a message appears (they shrank now and then). Tried in a hidden copy of the lock screen on the tablet;
-  not yet seen on the real screens.
+- **The lock screen turns back to landscape at once** (it stayed frozen at the portrait size for about 5 s): after the turn it
+  loaded Fedora's 4096x4096 JPEG XL wallpaper and decoded it for 5.3 s. Every size of the default wallpaper now leads to the
+  screen-sized JPEG of its orientation: 0.1 s. Verified on the tablet (lock screen, turns by command, measured in its log).
+- **The PIN keypad and the pattern dots keep their size:** the hidden media controls under the pad no longer take its room (it
+  shrank whenever no player was active), the size is not worked out while the lock screen is still hidden (it came up giant
+  after a relock) and it follows a turn at once instead of after 100 ms. Verified on the tablet in landscape and portrait by the
+  owner (test copy, gone at restart).
 - **Face unlock (Gaze) removed from the image, everywhere**, to start again from scratch (owner): no Gaze packages, daemon,
   System Settings page or ONNX Runtime; no infrared bridge, virtual camera module or infrared camera in the camera app; the lock
   screen no longer looks for a face before the swipe; `overdrivectl face` is gone. The lock and login screens take the password,

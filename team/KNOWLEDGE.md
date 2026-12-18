@@ -114,6 +114,13 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 - The owner's PIN and pattern exist and are **never** written or tried by an agent (D-023). `kscreenlocker_greet --testing` is the safe place to try the pad.
 - Capturing the greeter or the locked screen needs root (`ffmpeg -f kmsgrab`).
 
+- **Lock screen stalls = look at its main thread** (2026-12-18): `sudo eu-stack -p $(pgrep -f kscreenlocker_greet | head -1)` during the stall.
+  A turn back to landscape froze it 5.3 s decoding Fedora's 4096x4096 JPEG XL wallpaper (Plasma's packagefinder picks a file by the size it is
+  asked for, and the lock screen asks for one that is not the screen's). Fixed by `ci/wallpaper_sizes.sh link`. Rotate without the sensor:
+  `kscreen-doctor output.1.rotation.left|normal` (works on the lock screen); `monitor-sensor --accel` timestamps the sensor.
+- **Lock screen layout facts:** the greeter starts with the prompts hidden (every item 0 high) and is a new process at every lock; the
+  MediaControls Loader stays visible and 54 px high while its item is hidden; `console.warn` reaches `journalctl --user`, `console.log` does not.
+
 ## 8. KWin, Plasma and the on-screen keyboard
 
 - KWin (6.8.3 source read): an **input panel** (the keyboard) is always placed at the bottom centre by the bounding box of its input region, and the focused window is kept clear of it; therefore the floating keyboard is a

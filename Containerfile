@@ -294,6 +294,9 @@ COPY --from=hidbpf /out/ /
 COPY --from=kcm /out/ /
 COPY --from=kwineffect /out/ /
 COPY --from=wallpaper /out/ /
+# every other size of the default wallpaper becomes a link to the screen-sized copy of its orientation (ci/wallpaper_sizes.sh)
+COPY ci/wallpaper_sizes.sh /tmp/wallpaper_sizes.sh
+RUN bash /tmp/wallpaper_sizes.sh link && rm /tmp/wallpaper_sizes.sh
 # "Sound and EQ", "Power Management", "Drawing Tablet", "Software Update", "Screen Locking" and "About this System" are pages of ours that show the Plasma page inside: take the Plasma
 # pages out of the sidebar (they stay loadable from overdrive-stock; the About page goes where only Info Center looks, which uses it too). A page Plasma has renamed is simply left where it is; ours then says it could not load it.
 # System Settings itself moves aside: image/rootfs/usr/bin/systemsettings sends the old page names to our pages and then runs it.

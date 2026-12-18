@@ -23,7 +23,9 @@ class UnlockPadPatch(unittest.TestCase):
         # the size follows the geometry of the screen only, a moment after it settles: no binding to the messages
         self.assertNotIn("item.room = Qt.binding", once)
         self.assertIn("onGeometryChanged: roomSettle.restart()", once)
-        self.assertIn("overdrivePad.item.room = overdrivePad.roomNow()", once)
+        self.assertIn("if (room !== null) overdrivePad.item.room = room", once)
+        self.assertIn("!prompts.visible ? null", once)     # never sized while hidden
+        self.assertIn("if (c instanceof Loader) return c.item && c.item.visible", once)   # hidden media controls take no room
         self.assertEqual(patch_unlock_pad.patch(once, "lockscreen"), once)
 
     def test_login_screen(self):

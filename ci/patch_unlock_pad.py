@@ -59,16 +59,19 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                 roomSettle.restart()
             }
             readonly property Item users: %(users)s
-            // The size of the keys or dots is worked out again only when the geometry of the screen changes (the tablet turned,
-            // the window, the place of the column), a moment after it settles; never because a message came or went. Bound to
-            // everything, the pad shrank and grew with messages and at login after a logout (owner, 2026-12-10 and 2026-12-18).
+            // The size of the keys or dots is worked out again only when the layout really changes (the tablet turned, the
+            // window, the place of the column, the items around the pad; the message line is always one line high),
+            // a moment after it settles, and only while the prompts are shown (owner, 2026-12-10 and 2026-12-18).
             property var roomNow: null
             property string geometry: ""
             onGeometryChanged: roomSettle.restart()
             Timer {
                 id: roomSettle
-                interval: 200
-                onTriggered: if (overdrivePad.item && overdrivePad.roomNow) overdrivePad.item.room = overdrivePad.roomNow()
+                interval: 0      // the next turn of the event loop: one size per change of layout, at once
+                onTriggered: {
+                    const room = overdrivePad.item && overdrivePad.roomNow ? overdrivePad.roomNow() : null
+                    if (room !== null) overdrivePad.item.room = room
+                }
             }
             source: "%(pad)s"
             onLoaded: {
@@ -89,6 +92,9 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                     // takes more: counted as it was, each new message made the keys or dots smaller and the next one bigger
                     // again (owner, 2026-12-10)
                     const natural = c => {
+                        // a Loader is as high as what it shows: the media controls of the lock screen are loaded always and
+                        // hidden while nothing plays, yet the Loader kept their height and took it from the pad (2026-12-18)
+                        if (c instanceof Loader) return c.item && c.item.visible ? natural(c.item) : 0
                         if (c.wrapMode === undefined || c.lineCount === undefined || c.text === undefined) return c.implicitHeight
                         c.maximumLineCount = 1
                         c.elide = Text.ElideRight
@@ -129,9 +135,12 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                     }
                     const top = () => { let y = 0; for (let i = prompts; i; i = i.parent) y += i.y; return y }
                     const win = () => prompts.Window.window
-                    overdrivePad.roomNow = () => (win() ? win().height : prompts.height) - top() - rest() - others() - Kirigami.Units.gridUnit * 3
+                    // Only while the prompts are shown: the lock screen stays loaded after an unlock and hides them until the next
+                    // swipe, and hidden, every item counted as zero high (a giant pad after a relock, owner 2026-12-18).
+                    overdrivePad.roomNow = () => !prompts.visible ? null
+                        : (win() ? win().height : prompts.height) - top() - rest() - others() - Kirigami.Units.gridUnit * 3
                     overdrivePad.geometry = Qt.binding(() => [win() ? win().width : 0, win() ? win().height : prompts.height, top(),
-                                                              overdrivePadSlot.lift].join(" "))
+                                                              overdrivePadSlot.lift, prompts.visible, prompts.visible ? rest() + others() : 0].join(" "))
                     roomSettle.restart()
                 } catch (e) {
                     console.warn("Surface Overdrive: could not make room for the unlock pad:", e)

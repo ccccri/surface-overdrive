@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-18 by claude (pad size, bench round 2)
+**Last updated:** 2026-12-18 by claude (pad size causes, lock screen turn 5 s -> 0.1 s)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -11,7 +11,7 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 **Gaze removed (2026-12-18, owner):** main has no face unlock at all (tag `gaze-v1-archive` keeps the old work, incl. the
 `beta/enroll-rgb-preview` patch, bench numbers in KNOWLEDGE "Model bench"). On the tablet Gaze was turned off by hand and its data moved aside
-(deleted with the owner's yes). Pad size fixed in 8b744fd (sized on geometry changes only). Next: the owner upgrades and checks the PIN/pattern;
+(deleted with the owner's yes). Pad size: real causes found and fixed (hidden media controls, hidden prompts at start), lock screen back to landscape 5.3 s -> 0.1 s (wallpaper links); tried in the overlay, next image carries them. Next: the owner upgrades and checks the PIN/pattern;
 speed bench round 2 done (KNOWLEDGE); accuracy on LFW waits for the owner's yes to download it; then a model choice, Gaze back on a beta branch,
 real unlock and spoofing tests (T-23 anew).
 Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`, owner removes it).
@@ -44,8 +44,8 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [~] T-29 claude — Face unlock speed. Fast unlock (beta Gaze patch, env GAZE_SURFACE_FAST_UNLOCK=1) works for the owner: 0.4-0.5 s;
       quick relock + scan on the clock screen installed, not yet judged. Bench sandbox: tools/dev/bench (KNOWLEDGE "Model bench").
       Next: accuracy of w600k_r50 int8 on real faces (216 ms in OpenVINO vs 634 ms); spoofing tests with the owner (printed photo, phone).
-- [ ] T-35 claude — Lock is slow to show (black ~2 s, greeter QML alone 1.2 s; QML cache does not help) and rotation feels slow:
-      needs a recording to see where the time goes.
+- [~] T-35 claude — Lock is slow to show (black ~2 s, greeter QML alone 1.2 s; QML cache does not help). Rotation on the lock screen fixed
+      (JPEG XL wallpaper decode, 2026-12-18); the slow lock itself still open (check whether the wallpaper decode is part of it).
 - [ ] T-30 claude — Admin prompt (polkit) that shows the face or the camera while Gaze looks (owner's idea, 2026-12-10).
 - [~] T-31 agent — Spectacle recordings stalled after ~20 s: VP9 in software. MP4/H.264 default shipped (D-035); a whole recording not yet made.
 - [ ] T-33 claude — Floating keyboard and windows avoid each other (owner, 2026-12-10); kwinrc has OverlayVirtualKeyboardOnWindows=true for the docked one.

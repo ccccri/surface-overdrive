@@ -20,6 +20,23 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-18 — claude — Pad size, the real causes; lock screen slow to turn back to landscape
+**Request:** pad "gigante" after a relock, then small again; then "è solo molto lento a ridimensionarsi, risolvi tutto" (landscape after portrait
+takes seconds, worse with several turns in a row).
+**Done:** `ci/patch_unlock_pad.py`: (1) a Loader counts only when its item is visible (the lock screen's MediaControls Loader kept 54 px while
+hidden, the real shrink); (2) no size while `!prompts.visible` (at greeter start every item is 0 high: giant pad, the bug of 8b744fd); (3) the
+room is set on the next turn of the event loop (interval 0, was 100/200 ms). Tests updated.
+Rotation: PADDBG + monitor-sensor timestamps showed the sensor and KWin react in <10 ms both ways and portrait settles in ~0.3 s, but landscape
+came 5.1-5.6 s later; eu-stack of kscreenlocker_greet during the gap: QQuickAnimatedImage -> QJpegXLHandler decoding
+/usr/share/backgrounds/f45/default/f45-01-night.jxl (4096x4096). Plasma's packagefinder picks by size, and the lock screen asks for a size that
+is not the screen's (likely an empty one -> 1920x1080). `ci/wallpaper_sizes.sh link` (new, run in the final image by the Containerfile)
+replaces every *.jxl size of the default package with a link to 1800x1200.jpg or 1200x1800.jpg; tests/test_wallpaper_sizes.py.
+**Verified:** unit tests (295 OK). Tried on the tablet in the `ostree admin unlock` overlay (gone at restart): the owner saw the right pad size in
+landscape and portrait; with the links, turns by `kscreen-doctor output.1.rotation.left/normal` on the lock screen settle in 0.1 s (5.3 s before).
+The overlay still holds a MainBlock.qml with PADDBG warnings (debug only). Not seen: the login screen, the desktop with the links.
+**Not done / open:** T-35 slow lock (black ~2 s); LFW download still waits for the owner's yes.
+**Next:** owner tries turning on the lock screen again; next image carries both fixes.
+
 ## 2026-12-18 — claude — Unlock pad keeps its size; model bench, second round
 **Request:** "il tastierino del pin barra del pattern continua a rimpicciolirsi"; delete the moved Gaze data (yes); "un piccolo benchmark con
 tante prove per vedere quali modelli funzionano meglio sul Surface", then reinstall Gaze and test real unlocks.
