@@ -54,8 +54,22 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
             y: Math.max(0, (parent.height - height) / 2)
             readonly property bool padActive: item !== null && item.active
             // a keyboard left open by the password field would cover the pad
-            onPadActiveChanged: if (padActive) Qt.inputMethod.hide()
+            onPadActiveChanged: {
+                if (padActive) Qt.inputMethod.hide()
+                roomSettle.restart()
+            }
             readonly property Item users: %(users)s
+            // The size of the keys or dots is worked out again only when the geometry of the screen changes (the tablet turned,
+            // the window, the place of the column), a moment after it settles; never because a message came or went. Bound to
+            // everything, the pad shrank and grew with messages and at login after a logout (owner, 2026-12-10 and 2026-12-18).
+            property var roomNow: null
+            property string geometry: ""
+            onGeometryChanged: roomSettle.restart()
+            Timer {
+                id: roomSettle
+                interval: 200
+                onTriggered: if (overdrivePad.item && overdrivePad.roomNow) overdrivePad.item.room = overdrivePad.roomNow()
+            }
             source: "%(pad)s"
             onLoaded: {
                 item.user = Qt.binding(() => %(user)s)          // "": the user of this session
@@ -114,8 +128,11 @@ LOADER = """    %(mark)s the keypad of a PIN or the dots of a pattern, when the 
                         return h + n * prompts.spacing
                     }
                     const top = () => { let y = 0; for (let i = prompts; i; i = i.parent) y += i.y; return y }
-                    item.room = Qt.binding(() => (prompts.Window.window ? prompts.Window.window.height : prompts.height) - top()
-                                                 - rest() - others() - Kirigami.Units.gridUnit * 3)
+                    const win = () => prompts.Window.window
+                    overdrivePad.roomNow = () => (win() ? win().height : prompts.height) - top() - rest() - others() - Kirigami.Units.gridUnit * 3
+                    overdrivePad.geometry = Qt.binding(() => [win() ? win().width : 0, win() ? win().height : prompts.height, top(),
+                                                              overdrivePadSlot.lift].join(" "))
+                    roomSettle.restart()
                 } catch (e) {
                     console.warn("Surface Overdrive: could not make room for the unlock pad:", e)
                 }

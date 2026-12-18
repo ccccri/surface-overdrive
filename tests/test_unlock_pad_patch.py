@@ -20,6 +20,10 @@ class UnlockPadPatch(unittest.TestCase):
         self.assertIn("Authenticator.Fingerprint\n        visible: false", once)
         self.assertIn("h += natural(c) + inner.spacing", once)       # messages count as a fixed height
         self.assertIn("h += natural(c); n++", once)
+        # the size follows the geometry of the screen only, a moment after it settles: no binding to the messages
+        self.assertNotIn("item.room = Qt.binding", once)
+        self.assertIn("onGeometryChanged: roomSettle.restart()", once)
+        self.assertIn("overdrivePad.item.room = overdrivePad.roomNow()", once)
         self.assertEqual(patch_unlock_pad.patch(once, "lockscreen"), once)
 
     def test_login_screen(self):
