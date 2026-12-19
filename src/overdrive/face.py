@@ -25,13 +25,14 @@ LOGIN_FLAG = "/etc/gaze/login-enabled"  # written by gaze-kde-pam enable-login
 BRIDGE_STATE = "/run/overdrive-irbridge.json"
 # which SETTINGS a configuration has; when the image brings new ones, they are applied once at the next start of gazed
 STAMP = "/etc/gaze/surface-overdrive-settings"
-SETTINGS_VERSION = "4"
+SETTINGS_VERSION = "5"
 
-# The infrared camera alone, with Gaze's large recognizer (D-033, the owner, 2026-12-08). The front camera is left out: on this
+# The infrared camera alone (D-033), with Gaze's small recognizer (D-037, 2026-12-19). The front camera is left out: on this
 # tablet the two cannot stream at the same time (team/KNOWLEDGE.md), so every check switched cameras; with "fallback_on_dark"
-# the infrared camera already decided alone in the dark, so the front camera never raised the floor, only the time. The
-# recognizer is "maximum"'s (w600k_r50, 649 ms a frame on the Pentium), the detector the small one (23 ms against 293 ms) so
-# the face is followed at the camera's pace; threshold 0.6 as "maximum"; the infrared liveness model, eyes on the tablet, TPM.
+# the infrared camera already decided alone in the dark, so the front camera never raised the floor, only the time.
+# The recognizer is w600k_mbf: 50 ms a frame on the Pentium against 635 ms of the large one, and on the LFW photos the two
+# accept a stranger about equally rarely at 0.5 (1 in 850 000 and 1 in 750 000 pairs; tools/dev/bench/lfw). So every unlock can wait for
+# all the checks: the infrared liveness model, eyes open and on the tablet. Templates are sealed with the TPM.
 SETTINGS = {
     "cameras": {
         "rgb": "",                                    # no front camera (see above)
@@ -43,8 +44,8 @@ SETTINGS = {
         # gets "Device or resource busy" (image/rootfs/.../91-surface-overdrive-camera-suspend.conf)
         "parallel_capture": "never",
     },
-    "security": {"level": "custom", "detector": "standard", "recognizer": "accurate",
-                 "rgb_threshold": 0.6, "ir_threshold": 0.6, "hybrid_policy": "fallback_on_dark"},
+    "security": {"level": "custom", "detector": "standard", "recognizer": "standard",
+                 "rgb_threshold": 0.5, "ir_threshold": 0.5, "hybrid_policy": "fallback_on_dark"},
     "auth": {"require_attention": True},              # eyes open and on the tablet
     "liveness": {"enabled": True, "ir_model": True},  # photo and screen checks, the infrared one included
     "storage": {"encrypt_templates": True},           # faces sealed with the TPM

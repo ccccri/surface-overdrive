@@ -1,0 +1,2 @@
+FROM localhost/ov-bench:latest
+RUN dnf5 -y -q install --setopt=install_weak_deps=False python3-openvino python3-numpy python3-opencv python3-onnx python3-onnxruntime python3-sympy && dnf5 clean all

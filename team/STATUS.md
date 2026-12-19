@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-19 by claude (accelerometer read every 150 ms; face unlock next)
+**Last updated:** 2026-12-19 by claude (recognizer chosen; face unlock on beta/face-unlock)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -9,11 +9,8 @@ why in `docs/CHANGELOG.md` (newest first, one entry per day, every claim marked 
 
 ## Next step
 
-**Gaze removed (2026-12-18, owner):** main has no face unlock at all (tag `gaze-v1-archive` keeps the old work, incl. the
-`beta/enroll-rgb-preview` patch, bench numbers in KNOWLEDGE "Model bench"). On the tablet Gaze was turned off by hand and its data moved aside
-(deleted with the owner's yes). Pad size: real causes found and fixed (hidden media controls, hidden prompts at start), lock screen back to landscape 5.3 s -> 0.1 s (wallpaper links); tried in the overlay, next image carries them. Next: the owner upgrades and checks the PIN/pattern;
-speed bench round 2 done (KNOWLEDGE); accuracy on LFW waits for the owner's yes to download it; then a model choice, Gaze back on a beta branch,
-real unlock and spoofing tests (T-23 anew).
+**Face unlock again, on `beta/face-unlock` only (2026-12-19):** main has none (removed 2026-12-18; tag `gaze-v1-archive`). The branch has Gaze 0.6.2 with the infrared camera alone and
+the small recognizer (D-037). Next: the owner rebases to `:beta-face-unlock`, enrolls, and we test real unlocks, strangers and spoofing (printed photo, phone); then merge or not.
 Agent has temporary NOPASSWD sudo on the tablet (`/etc/sudoers.d/90-agent-temp`, owner removes it).
 
 The tablet runs the newest image (45.20261123.0, seen 2026-11-23: keyboard and libcamera `.overdrive1`). Owner: try the keyboard on the lock screen

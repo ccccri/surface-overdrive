@@ -164,8 +164,9 @@ class SettingsTest(unittest.TestCase):
         self.assertEqual(parsed["cameras"]["rgb"], "")                      # infrared only (D-033)
         self.assertEqual(parsed["security"]["level"], "custom")
         self.assertEqual(parsed["security"]["hybrid_policy"], "fallback_on_dark")   # the infrared camera alone in the dark
-        self.assertEqual((parsed["security"]["detector"], parsed["security"]["recognizer"]), ("standard", "accurate"))
-        self.assertEqual(parsed["security"]["rgb_threshold"], 0.6)
+        self.assertEqual((parsed["security"]["detector"], parsed["security"]["recognizer"]), ("standard", "standard"))
+        self.assertEqual(parsed["security"]["rgb_threshold"], 0.5)
+        self.assertEqual(parsed["security"]["ir_threshold"], 0.5)
         self.assertTrue(parsed["liveness"]["ir_model"])
         self.assertEqual(parsed["auth"]["abort_if_ssh"], True)
         self.assertEqual(parsed["version"], 1)

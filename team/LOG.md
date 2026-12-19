@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Recognizer accuracy, Gaze back on beta/face-unlock
+**Request:** "passiamo allo sblocco facciale"; the owner allowed the LFW download (lfw.tgz, pairs.txt, figshare).
+**Done:** accuracy of the recognizers (KNOWLEDGE "Recognizer accuracy on LFW", tools/dev/bench/lfw); D-037: small recognizer at 0.5. Branch `beta/face-unlock` from main:
+the removal e2ecf29 reverted, `beta/enroll-rgb-preview` merged (enrollment, preview, fast unlock code left off), settings version 5.
+**Verified:** unit tests; the Gaze patches fit 0.6.2 (dry run). The image is not built yet, nothing tried on the tablet.
+**Not done / open:** enrollment, real unlocks, refusals, spoofing (printed photo, phone) with the owner; whether the small model holds up on infrared frames.
+**Next:** when CI has built `beta-face-unlock`, the owner rebases, turns face unlock on, enrolls; read gazed's journal for times and scores.
+
 ## 2026-12-19 — claude — Accelerometer read every 150 ms
 **Request:** "la rotazione è molto più veloce, puoi migliorarla ancora?", then "ora è perfetto, passiamo allo sblocco facciale".
 **Done:** `ci/build_iio_sensor_proxy.sh` rebuilds Fedora's iio-sensor-proxy with 150 ms instead of 700 ms; stage and install in the Containerfile.

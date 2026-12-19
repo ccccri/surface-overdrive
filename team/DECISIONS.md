@@ -141,3 +141,8 @@ and the global rules were rewritten; `team/` stays as project notes). The CI wor
 rebuild, no Issue); the tablet tries it with `rpm-ostree rebase` and returns to `:45` afterwards. This supersedes D-026 and D-027 (two agents taking turns, the shared tool) and, for what must be tried on the tablet,
 adds a route next to D-031's overlay: a cloud session cannot reach the tablet, so it hands the owner commands to paste on the PC.
 
+**D-037 · 2026-12-19 · Agent, at the owner's request ("un compromesso convincente") — Face unlock starts again with the small recognizer (supersedes the recognizer of D-033).**
+w600k_mbf at threshold 0.5, infrared camera alone, infrared liveness and attention required. It takes 50 ms a frame against 635 and, on LFW, accepts strangers as rarely as the
+large one at 0.5; it refuses the right person more often (7.3 % against 1.1 % of single, very different photos), which a next frame can make up for. Because it is fast, the screen opens only
+after all the checks: the "open first, confirm after" fast unlock (GAZE_SURFACE_FAST_UNLOCK) stays off. To be confirmed by the owner's live tests on `beta/face-unlock`.
+

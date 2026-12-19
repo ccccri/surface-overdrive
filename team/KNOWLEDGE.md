@@ -377,3 +377,22 @@ Median ms per call, Surface Go (Pentium 4415Y), dummy input:
 - Lock screen: kscreenlocker_greet sets QML_DISABLE_DISK_CACHE; forcing a cache (QML_FORCE_DISK_CACHE + QML_DISK_CACHE_PATH) did
   not make its first frame faster (1.16 s vs 1.24 s); the wallpaper does not matter either (image 1.09-1.24 s, plain 1.07-1.15 s).
 - Touch: Qt's StartDragDist (kdeglobals [KDE]) is also the tap/drag threshold for touch; 10 was under 2 mm at 145%.
+
+## Recognizer accuracy on LFW (2026-12-19, claude, T-29)
+
+`tools/dev/bench/lfw/`, run on the PC (OpenVINO, det_500m 320 and Gaze's alignment); the tablet gives the same w600k_mbf embeddings (150 faces,
+cosine 1.0000). Every pair of the 13 233 photos: 87.3 million of different people, 242 thousand of the same person. "Stranger accepted" / "right person refused":
+
+| model | ms on the tablet | 10-fold | at 0.4 | at 0.5 | at 0.6 |
+|---|---|---|---|---|---|
+| w600k_mbf | 50 (ORT) | 99.65 % | 1/437k / 0.95 % | 1/856k / 7.3 % | 1/1.3M / 36 % |
+| w600k_mbf, detector at 224 | 50 | 99.53 % | 1/406k / 0.91 % | 1/839k / 7.2 % | 1/1.4M / 36 % |
+| w600k_mbf int8, noise calibration | 49 (OpenVINO) | 99.48 % | 1/183k / 3.1 % | 1/1.1M / 19 % | 1/2.1M / 60 % |
+| w600k_mbf int8, faces, reduced range | not timed | 99.57 % | 1/249k / 2.0 % | 1/919k / 14 % | 1/1.7M / 51 % |
+| w600k_r50 | 635 (ORT) | 99.82 % | 1/526k / 0.17 % | 1/746k / 1.1 % | 1/949k / 9.9 % |
+| w600k_r50 int8, noise calibration | 216 (OpenVINO) | 99.83 % | 1/586k / 0.29 % | 1/794k / 2.3 % | 1/1.1M / 22 % |
+
+- The floor near 1 in a million is probably wrong labels in LFW and lookalikes: do not read differences there.
+- Limits: visible-light press photos of celebrities (years, poses and light apart; the models may have seen some of them in training). Nothing here says how the
+  models do on our infrared frames, with the owner, or against a photo: only the live tests do.
+- w600k_mbf int8 percentile (32.5 ms in OpenVINO on the tablet) and r50 int8 calibrated on faces (210 ms) were timed, accuracy not measured.
