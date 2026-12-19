@@ -3,7 +3,7 @@ dbus-daemon --session --address=$DBUS_SYSTEM_BUS_ADDRESS --fork --nopidfile
 mkdir -p /usr/lib64/qt6/plugins/plasma/kcms/systemsettings; cp /k/kcm_gaze.so /usr/lib64/qt6/plugins/plasma/kcms/systemsettings/
 Xvfb :5 -screen 0 1240x830x24 >/dev/null 2>&1 & export DISPLAY=:5 LIBGL_ALWAYS_SOFTWARE=1 XDG_CURRENT_DESKTOP=KDE QT_FORCE_STDERR_LOGGING=1
 sleep 1; python3 fake.py >fake.log 2>&1 & sleep 1
-dbus-run-session kcmshell6 kcm_gaze > kcm.log 2>&1 & sleep 5
+dbus-run-session kcmshell6 kcm_gaze > kcm.log 2>&1 & sleep 8
 W=$(xdotool search --name . | tail -1); for w in $(xdotool search --onlyvisible --name .); do xdotool windowsize $w 1240 830 windowmove $w 0 0; done; sleep 1
 import -window root s0.png; [ -n "$1" ] || exit 0
 xdotool mousemove $1 $2 click 1; sleep 1.5; import -window root s1.png

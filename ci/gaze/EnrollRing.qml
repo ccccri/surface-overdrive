@@ -23,13 +23,18 @@ Item {
     property real target: 0             // 0..1, the poses taken
     property string capturingText
     property string takenText
+    property string outcome: ""         // "done" or "failed" once the enrollment is over: the last picture is hidden the same way
+    property string outcomeText
+    property string outcomeNote
+    readonly property bool covered: capturing || outcome.length > 0
+    readonly property bool good: outcome === "done" || (outcome.length === 0 && taken)
     onCapturingChanged: if (capturing) before = target
 
     Behavior on progress { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
     NumberAnimation on sweep {
         from: 0; to: 1; duration: 1100
         loops: Animation.Infinite
-        running: ring.capturing && ring.visible
+        running: ring.capturing && ring.visible && ring.outcome.length === 0
     }
 
     Rectangle {     // darker outside the opening: a round frame thick enough to reach the corners
@@ -51,7 +56,7 @@ Item {
             readonly property real at: index / ring.marks
             readonly property bool taken: at < ring.progress - 0.001
             // how near the running light is, behind it only: 1 at its head, 0 a third of a turn back
-            readonly property real glow: ring.capturing ? Math.max(0, 1 - ((ring.sweep - at + 1) % 1) * 3) : 0
+            readonly property real glow: ring.capturing && ring.outcome.length === 0 ? Math.max(0, 1 - ((ring.sweep - at + 1) % 1) * 3) : 0
             anchors.centerIn: parent
             rotation: at * 360
             Rectangle {
@@ -78,7 +83,7 @@ Item {
         color: Qt.rgba(0.06, 0.08, 0.1, 0.72)
         opacity: 0
         visible: opacity > 0
-        states: State { name: "shown"; when: ring.capturing; PropertyChanges { target: note; opacity: 1 } }
+        states: State { name: "shown"; when: ring.covered; PropertyChanges { target: note; opacity: 1 } }
         transitions: [
             Transition { to: "shown"; NumberAnimation { property: "opacity"; duration: 120 } },
             Transition { from: "shown"; NumberAnimation { property: "opacity"; duration: 350; easing.type: Easing.OutQuad } }
@@ -91,12 +96,12 @@ Item {
                 anchors.horizontalCenter: parent.horizontalCenter
                 width: Math.round(ring.opening * 0.3)
                 height: width
-                source: ring.taken ? "checkmark-symbolic" : "user-identity-symbolic"
+                source: ring.outcome === "failed" ? "window-close-symbolic" : ring.good ? "checkmark-symbolic" : "user-identity-symbolic"
                 isMask: true
-                color: ring.taken ? ring.accent : "white"
+                color: ring.good ? ring.accent : "white"
                 SequentialAnimation on opacity {
                     loops: Animation.Infinite
-                    running: ring.capturing && !ring.taken
+                    running: ring.capturing && !ring.taken && ring.outcome.length === 0
                     alwaysRunToEnd: true
                     NumberAnimation { to: 0.45; duration: 500; easing.type: Easing.InOutSine }
                     NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutSine }
@@ -106,10 +111,20 @@ Item {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
                 wrapMode: Text.WordWrap
-                text: ring.taken ? ring.takenText : ring.capturingText
+                text: ring.outcome.length > 0 ? ring.outcomeText : ring.taken ? ring.takenText : ring.capturingText
                 color: "white"
                 font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.3
                 font.bold: true
+            }
+            Text {
+                width: parent.width
+                visible: ring.outcome.length > 0 && text.length > 0
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: ring.outcomeNote
+                color: "white"
+                opacity: 0.8
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize
             }
         }
     }

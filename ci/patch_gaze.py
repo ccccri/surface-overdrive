@@ -195,17 +195,20 @@ KCM_REPLACE = (
                     cache: false
                     visible: kcm.preview.length > 0
                     // no new picture for a moment: the infrared camera is taking the face (EnrollRing.qml)
-                    readonly property bool still: kcm.capturing
+                    readonly property bool still: kcm.capturing || kcm.enrollState === "done" || kcm.enrollState === "failed"
                     layer.enabled: blurAmount > 0
                     property real blurAmount: still && enrollRing.visible ? 1 : 0
                     Behavior on blurAmount { NumberAnimation { duration: 120 } }
-                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: previewImage.blurAmount; autoPaddingEnabled: false }
+                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 64; blurMultiplier: 1.5; blur: previewImage.blurAmount; autoPaddingEnabled: false }
                 }
                 EnrollRing {
                     id: enrollRing
                     anchors.fill: parent
-                    visible: kcm.enrollState === "running" && kcm.preview.length > 0
-                    target: kcm.steps > 0 ? kcm.progress / kcm.steps : 0
+                    visible: enrollDialog.started && kcm.preview.length > 0
+                    target: kcm.enrollState === "done" ? 1 : kcm.steps > 0 ? kcm.progress / kcm.steps : 0
+                    outcome: kcm.enrollState === "done" || kcm.enrollState === "failed" ? kcm.enrollState : ""
+                    outcomeText: kcm.enrollState === "done" ? i18n("Your face is saved") : i18n("Not saved")
+                    outcomeNote: kcm.enrollState === "done" ? i18n("Only numbers that describe it are kept, never a picture.") : ""
                     faceOk: kcm.faceHint.length === 0
                     capturing: previewImage.still
                     capturingText: i18n("Capturing your face…")

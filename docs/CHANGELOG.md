@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-19
 
+- **Face unlock refuses open eyes less often and looks without pauses** (beta/face-unlock): with the PIN pad up the infrared camera stays on up to 15 s at a time instead of 2.5 s on and
+  2.5 s off; with only the clock it looks 2.5 s every 6 s, for a minute. The eye check is set on the owner's numbers and holding still no longer counts as "not live". To be tried.
+- **Enrolling a face:** stronger blur while capturing, and a closing screen ("Your face is saved") instead of the last picture standing still.
 - **Closed eyes and face unlock** (beta/face-unlock): the owner's closed eyes unlocked. The infrared pictures are so dark that the eye model called gently closed eyes open:
   each eye is now brightened first, read three times per frame, and five good frames in a row are needed (twelve once the eyes looked closed). Not yet proven on the owner's eyes.
 - **Enrolling a face:** while the infrared camera takes its turn the ring stays, over "Capturing your face…" and then a tick and "Captured".

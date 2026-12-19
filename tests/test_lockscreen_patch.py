@@ -22,6 +22,8 @@ class LockScreenPatch(unittest.TestCase):
         self.assertIn("lockScreenRoot.faceReady = true;", once)
         self.assertIn("if (uiVisible && faceReady)", once)
         self.assertIn("interval: 2500", once)
+        self.assertIn("prescanPause.restart()", once)                # looks for 2.5 s every 6 s
+        self.assertIn("interval: 6000", once)
         self.assertEqual(patch_lockscreen.patch(once), once)
 
     def test_leaves_an_unknown_layout_alone(self):

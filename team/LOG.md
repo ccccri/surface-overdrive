@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Open eyes refused, the LED's pauses, the end of an enrollment
+**Request:** (owner) closed eyes, both or one, never unlocked again; but open eyes are refused more often. The red LED goes on and off: scan all the time with the pad up, at longer intervals with
+only the clock. Enrollment: stronger blur, and at the end no standing picture (live picture, something made of the scan, or only a message).
+**Found** (numbers of 40 attempts in the journal): the tightest eye crop calls 81% of the owner's open frames closed, the widest 16%. Five attempts had good eyes and failed on motion: largest
+0.014-0.0199 between frames 40 ms apart, 0.02 asked. A failed check lasted 2.5 s and the next began 2.2-2.5 s later: the LED's pauses.
+**Done:** crop weights .2/.3/.5 and threshold 0.6 (replayed: 16 of 16 open attempts pass the eyes, 0 of 11 closed ones; same numbers they were chosen on, so not a proof); motion over up to 8
+frames; 15 s checks for the lock screen only; prescan 2.5 s every 6 s; blur 64 x 1.5; closing screen. Gaze keeps no 3D model, only a vector of numbers: nothing of the face to show.
+**Verified:** Gaze's whole test suite; the real page with the fake gazed, success and failure. **Not done / open:** all of it on the owner; spoofing (longer checks and softer motion make it
+more needed than before); where the 2.2 s between two checks come from.
+
 ## 2026-12-19 — claude — Closed eyes: the pictures were too dark; capture message in the ring
 **Request:** (owner, after about 20 attempts) eyes closed gently, as asleep, unlock nearly every time; squeezed shut they do not, one eye squeezed neither. The ring was gone and the flash was
 black: say "capturing the face" with a spinner or a picture instead, and keep the ring in Improve too.

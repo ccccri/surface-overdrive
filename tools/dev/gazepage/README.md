@@ -8,4 +8,4 @@ Runs the real `kcm_gaze.so` in a container against `fake.py`, a stand-in for gaz
     podman run --rm --network none -v WORK:/w:z -v KCM:/k:ro,z gazepage bash /w/run.sh 1188 102 903 466
 
 The four numbers are where "Improve" and "Start Capture" are clicked (window 1240x830). Pictures: `a` before, `b` capturing, `c` captured,
-`d` picture again, `e` done. Build the page from Gaze's own files: `ci/patch_gaze.py` refuses a tree patched by another version of itself.
+`d` picture again, `e` done (failed with `-e FAIL=1`). Build the page from Gaze's own files: `ci/patch_gaze.py` refuses a tree patched by another version of itself.

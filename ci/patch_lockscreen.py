@@ -9,7 +9,7 @@ changes the lock screen so that after a touch
 It also adds Restart, Shut Down and Log Out to the actions of the lock screen (Plasma offers Sleep and Switch User only).
 
 Face unlock looks before the swipe (PRESCAN): with only the clock on screen, the face authenticator (Gaze, through the
-noninteractive PAM stack) is started every 2.5 s for a minute after the lock and after the prompt hides. A face found then does
+noninteractive PAM stack) looks for 2.5 s every 6 s for a minute after the lock and after the prompt hides. A face found then does
 not open the session by itself: it opens at the swipe, as on a phone, for 10 s. Gaze's messages do not raise the prompt
 meanwhile. Locking while looking at the screen therefore does not unlock it again (owner, 2026-12-11).
 
@@ -220,18 +220,30 @@ PRESCAN = [
 """,
      """            onTriggered: authenticator.startAuthenticating()
         }
-        // Surface Overdrive: face unlock before the swipe, every 2.5 s, for a minute after the lock or after the prompt hid
+        // Surface Overdrive: face unlock before the swipe, 2.5 s every 6 s, for a minute after the lock or after the prompt hid; with
+        // the prompt up it looks all the time (the heart beat above; owner, 2026-12-19)
         property bool prescanOn: true
         property bool faceReady: false
         Timer { id: prescanEnd; interval: 60000; running: true; onTriggered: lockScreenRoot.prescanOn = false }
         Timer { id: faceReadyEnd; interval: 10000; onTriggered: lockScreenRoot.faceReady = false }
         Timer {
+            id: prescanPause
             interval: 2500
+            onTriggered: if (!lockScreenRoot.uiVisible && !lockScreenRoot.faceReady) authenticator.stopAuthenticating()
+        }
+        Timer {
+            interval: 6000
             repeat: true
             triggeredOnStart: true
             running: lockScreenRoot.prescanOn && !lockScreenRoot.uiVisible && !lockScreenRoot.faceReady && !authenticator.unlocked
-            onTriggered: authenticator.startAuthenticating()
+            onTriggered: {
+                authenticator.startAuthenticating();
+                prescanPause.restart();
+            }
             onRunningChanged: {
+                if (!running) {
+                    prescanPause.stop();
+                }
                 if (!running && !lockScreenRoot.uiVisible && !lockScreenRoot.faceReady) {
                     authenticator.stopAuthenticating();
                 }

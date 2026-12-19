@@ -25,6 +25,6 @@ class G(dbus.service.Object):
         if t<20 or 45<=t<70: s.PreviewFrame(dbus.ByteArray(pic))
         if t==20: s.PreviewFrame(dbus.ByteArray(b"")); print("pause",flush=True)
         if t==35: s.st("look-left",1)
-        if t==70: s.st("completed",5,True)
+        if t==70: s.st("camera-failed" if "FAIL" in __import__("os").environ else "completed",5,True)
         return t<71
 n=dbus.service.BusName(N,bus); G(bus,"/com/gundulabs/Gaze"); L.run()
