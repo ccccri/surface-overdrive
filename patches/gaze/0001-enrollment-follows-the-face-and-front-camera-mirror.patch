@@ -12,16 +12,98 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    this tablet).
 4. Even so, the capture itself froze enrollment for the recognizer's 650 ms. With the infrared camera alone (this image's
    setting, D-033) the chosen pose is aligned on the camera loop and its embedding computed on another thread
-   (detect_aligned_when): the camera keeps being read and the status keeps coming while the recognizer works.
+   (detect_pose): the camera keeps being read and the status keeps coming while the recognizer works.
+5. The infrared picture is unpleasant to look at (owner, 2026-12-10). With GAZE_SURFACE_ENROLL_PREVIEW_RGB naming the front
+   camera and the infrared camera alone configured, enrollment shows the front camera: it finds the pose (detector only),
+   hands the camera to the infrared one at a held pose for one lit frame (they cannot stream together on this tablet),
+   takes it back before the recognizer runs, and makes no RGB template; unlock is unchanged (infrared alone).
+6. The preview marks the face found: an oval and the five landmarks, green when usable (with_face_marks).
+8. After the front camera reopens, its frames are not shown until the exposure has settled: two frames in a row within 4% of
+   each other and within 25% of the last picture shown (two white frames are steady too), 250 ms to 2 s. The last good picture
+   stays meanwhile, so the hand-over to the infrared camera and back does not flash.
+9. While the unlock is being checked, one info line per infrared frame with the time since the camera opened and whether the
+   recognizer ran ("overdrive: IR frame"), to find where the time of an unlock goes. Temporary.
+7. Unlock with the infrared camera ran the large recognizer on every frame and Gaze wants six liveness frames and three
+   attentive ones: 4-5 s on the Pentium (owner, 2026-12-10: slower than typing the PIN). While the face found overlaps the
+   last matched face (IoU >= 0.6, frame to frame), that embedding is reused (process_frame_tracked); liveness, attention and
+   the IR anti-spoof model still look at every frame. A lost face is recognized again.
 
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
+10. Fast unlock (overdrive_fast.rs), off unless GAZE_SURFACE_FAST_UNLOCK=1: the lock screen opens on one IR frame recognized by
+    the small recognizer (w600k_mbf, its pack downloaded by Gaze) and judged live by the IR anti-spoof model; the camera stays on
+    and the full checks must confirm within 4 s, or every session is locked again; at once when the face is gone for 0.7 s
+    or two usable faces in a row do not match. Small-recognizer templates come from the
+    user's own confirmed unlocks and live in memory only.
+11. Measuring: GAZE_SURFACE_BENCH=<dir> makes gazed time every model there on dummy inputs and exit (overdrive_fast.rs);
+    GAZE_SURFACE_THREADS sets the ONNX Runtime intra-op threads (gaze-vision inference/mod.rs); GAZE_SURFACE_BENCH_EP/_DEVICE
+    pick another execution provider for the bench.
 
 --- a/crates/gazed/src/daemon/verify.rs
 +++ b/crates/gazed/src/daemon/verify.rs
-@@ -294,6 +294,78 @@
+@@ -294,6 +294,208 @@
      }
  }
  
++/// Surface Overdrive: the embedding of the last frame that matched the user, and where that face was.
++pub(super) struct MatchedFace {
++    pub(super) embedding: Array1<f32>,
++    pub(super) bbox: [f32; 4],
++}
++
++pub(super) fn bbox_iou(a: &[f32; 4], b: &[f32; 4]) -> f32 {
++    let w = (a[2].min(b[2]) - a[0].max(b[0])).max(0.0);
++    let h = (a[3].min(b[3]) - a[1].max(b[1])).max(0.0);
++    let inter = w * h;
++    let union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;
++    if union > 0.0 { inter / union } else { 0.0 }
++}
++
++/// A face that overlaps the last matched one this much, one frame later, is taken to be the same face.
++pub(super) const SAME_FACE_IOU: f32 = 0.6;
++
++/// Surface Overdrive: like `process_frame_sync`, but while the face found overlaps the face of the previous frame that
++/// matched (`last`), that frame's embedding is reused instead of running the recognizer again. The liveness and attention
++/// checks still look at every frame; the large recognizer (650 ms a frame on the Surface Go's Pentium) runs once per face
++/// instead of once per frame, which made an unlock take 4-5 s. Returns whether the embedding was reused.
++pub(super) fn process_frame_tracked(
++    checker: &mut FaceChecker,
++    recognizer: &mut FaceRecognizer,
++    frame: &Mat,
++    keep_liveness_frame: bool,
++    last: Option<&MatchedFace>,
++) -> anyhow::Result<(CaptureStatus, Option<FaceData>, bool)> {
++    let (status, result_opt) = checker.capture_status(frame)?;
++    if status != CaptureStatus::Usable {
++        return Ok((status, None, false));
++    }
++    let Some(res) = result_opt else {
++        return Ok((status, None, false));
++    };
++    let (Some(kpss), Some(mat_rgb), Some((x1, y1, x2, y2))) = (res.kpss, res.mat_rgb, res.bbox) else {
++        return Ok((status, None, false));
++    };
++    let bbox = [x1, y1, x2, y2];
++    let reused = last.filter(|m| bbox_iou(&m.bbox, &bbox) >= SAME_FACE_IOU);
++    let embedding = match reused {
++        Some(m) => m.embedding.clone(),
++        None => recognizer.get_embedding(&align_face(&mat_rgb, &kpss, 0)?)?,
++    };
++    let liveness_frame = if keep_liveness_frame { Some(mat_rgb) } else { None };
++    Ok((
++        status,
++        Some(FaceData {
++            embedding,
++            liveness_frame,
++            frame_size: (res.width, res.height),
++            bbox,
++            kpss,
++            yaw: res.yaw,
++            pitch: res.pitch,
++        }),
++        reused.is_some(),
++    ))
++}
++
 +/// Surface Overdrive: like `process_frame_sync`, but the recognizer (the costly model: 650 ms a frame for
 +/// w600k_r50 on the Surface Go's Pentium, 23 ms for the detector) runs only when `wanted(yaw, pitch)` says this
 +/// pose is the one to capture. Enrollment then follows the face at the detector's pace. A usable frame that
@@ -62,28 +144,98 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +    ))
 +}
 +
-+/// Surface Overdrive: the cheap half of `process_frame_when` (detection, pose, alignment). The recognizer
-+/// (650 ms for the large one on the Surface Go's Pentium) then runs on another thread, so the camera loop
-+/// keeps reading frames and enrollment does not freeze while a pose is being captured.
-+pub(super) fn detect_aligned_when(
++/// Surface Overdrive: the front camera as enrollment's picture when only the infrared camera is configured, named by
++/// GAZE_SURFACE_ENROLL_PREVIEW_RGB (gazed's drop-in sets it). Returns the RGB sources to open and whether they only
++/// show the picture (no RGB template is made, unlock still uses the infrared camera alone).
++pub(super) fn enroll_preview_rgb(
++    rgb: gaze_core::config::CameraSources,
++    ir: &str,
++) -> (gaze_core::config::CameraSources, bool) {
++    if !rgb.is_empty() || ir.is_empty() {
++        return (rgb, false);
++    }
++    match std::env::var("GAZE_SURFACE_ENROLL_PREVIEW_RGB") {
++        Ok(device) if !device.trim().is_empty() => (device.trim().into(), true),
++        _ => (rgb, false),
++    }
++}
++
++/// Surface Overdrive: where the detector saw a face, in the frame's own pixels, for the enrollment preview.
++#[derive(Clone, Copy, Debug)]
++pub(super) struct FaceMarks {
++    pub bbox: [f32; 4],
++    pub points: [[f32; 2]; 5],
++}
++
++/// Surface Overdrive: the cheap half of `process_frame_when` (detection, pose, alignment), plus the face's marks for the
++/// preview. The recognizer (650 ms for the large one on the Surface Go's Pentium) then runs elsewhere, so the camera
++/// loop keeps reading frames and enrollment does not freeze while a pose is being captured.
++pub(super) fn detect_pose(
 +    checker: &mut FaceChecker,
 +    frame: &Mat,
 +    wanted: impl FnOnce(f32, f32) -> bool,
-+) -> anyhow::Result<(CaptureStatus, Option<(image::RgbImage, f32, f32)>)> {
++) -> anyhow::Result<(CaptureStatus, Option<FaceMarks>, Option<(image::RgbImage, f32, f32)>)> {
 +    let (status, result_opt) = checker.capture_status(frame)?;
-+    if status != CaptureStatus::Usable {
-+        return Ok((status, None));
-+    }
 +    let Some(res) = result_opt else {
-+        return Ok((status, None));
++        return Ok((status, None, None));
 +    };
-+    if !wanted(res.yaw, res.pitch) {
-+        return Ok((status, None));
++    let marks = face_marks(frame, &res);
++    if status != CaptureStatus::Usable || !wanted(res.yaw, res.pitch) {
++        return Ok((status, marks, None));
 +    }
 +    let (Some(kpss), Some(mat_rgb)) = (res.kpss, res.mat_rgb) else {
-+        return Ok((status, None));
++        return Ok((status, marks, None));
 +    };
-+    Ok((status, Some((align_face(&mat_rgb, &kpss, 0)?, res.yaw, res.pitch))))
++    Ok((status, marks, Some((align_face(&mat_rgb, &kpss, 0)?, res.yaw, res.pitch))))
++}
++
++/// The detector works on the frame padded to a square, centred: take the padding off. None when the face was found
++/// on a rotated copy of the frame (its coordinates are not the preview's).
++fn face_marks(frame: &Mat, res: &gaze_vision::face::CaptureResult) -> Option<FaceMarks> {
++    use opencv::prelude::MatTraitConst;
++    let (w, h) = (frame.cols() as f32, frame.rows() as f32);
++    if res.width as f32 != w || res.height as f32 != h {
++        return None;
++    }
++    let side = w.max(h);
++    let (left, top) = (((side - w) / 2.0).floor(), ((side - h) / 2.0).floor());
++    let (x1, y1, x2, y2) = res.bbox?;
++    let kpss = res.kpss.as_ref()?;
++    if kpss.ndim() != 3 || kpss.shape()[1] < 5 || kpss.shape()[2] < 2 {
++        return None;
++    }
++    let points = std::array::from_fn(|i| [kpss[[0, i, 0]] - left, kpss[[0, i, 1]] - top]);
++    Some(FaceMarks { bbox: [x1 - left, y1 - top, x2 - left, y2 - top], points })
++}
++
++/// Surface Overdrive: the preview frame with the face marked, as feedback while enrolling: corner brackets around the
++/// face and its five landmarks, green when the face is usable, white otherwise.
++pub(super) fn with_face_marks(frame: &Mat, marks: Option<&FaceMarks>, usable: bool) -> Mat {
++    use opencv::prelude::MatTraitConst;
++    let Ok(mut out) = frame.try_clone() else {
++        return Mat::default();
++    };
++    let Some(marks) = marks else {
++        return out;
++    };
++    let colour = if usable {
++        opencv::core::Scalar::new(90.0, 220.0, 90.0, 0.0)
++    } else {
++        opencv::core::Scalar::new(235.0, 235.0, 235.0, 0.0)
++    };
++    let scale: f32 = (frame.cols().max(frame.rows()) as f32 / 640.0).max(1.0);
++    let thick = (3.0 * scale).round() as i32;
++    let [x1, y1, x2, y2] = marks.bbox;
++    let pt = |x: f32, y: f32| opencv::core::Point::new(x.round() as i32, y.round() as i32);
++    // an oval around the face (owner, 2026-12-10: rounder, like the arrows of the page), a little larger than the box the
++    // detector gives, which is tight on the cheeks and cut at the forehead
++    let axes = opencv::core::Size::new(((x2 - x1) * 0.62).round() as i32, ((y2 - y1) * 0.66).round() as i32);
++    let centre = pt((x1 + x2) / 2.0, (y1 + y2) / 2.0 - (y2 - y1) * 0.05);
++    let _ = opencv::imgproc::ellipse(&mut out, centre, axes, 0.0, 0.0, 360.0, colour, thick, opencv::imgproc::LINE_AA, 0);
++    for [x, y] in marks.points {
++        let _ = opencv::imgproc::circle(&mut out, pt(x, y), (2.0 * scale).round() as i32, colour, -1, opencv::imgproc::LINE_AA, 0);
++    }
++    out
 +}
 +
 +/// Surface Overdrive: libcamera's first frames after the camera opens are black; the preview skips them
@@ -97,9 +249,346 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  // Strip the square padding first, since its black bars read as a replay bezel
  // to the anti-spoof model.
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
+@@ -1158,6 +1360,9 @@
+                     let require_attention = require_attention;
+                     let duress_threshold = duress_cfg.effective_closed_threshold();
+                     let duress_hold = duress_cfg.effective_hold();
++                    // Surface Overdrive: fast unlock (overdrive_fast.rs) only opens the lock screen
++                    let overdrive_fast_ok = surface == gaze_core::config::AuthSurface::ScreenLock
++                        && crate::overdrive_fast::armed(&username);
+ 
+                     ir_thread = Some(std::thread::spawn(move || {
+                         if ir_model && ir_liveness_arc.blocking_lock().is_none() {
+@@ -1213,13 +1418,25 @@
+                         let mut ir_live_scores: Vec<f32> = Vec::new();
+                         let mut duress = DuressTracker::new(duress_hold);
+                         let mut attention = AttentionTracker::default();
++                        let mut last_match: Option<MatchedFace> = None;
+                         let mut attention_blocked = false;
++                        let overdrive_t0 = Instant::now();
++                        // Surface Overdrive: after a fast unlock the session is over for the client, but this thread keeps the
++                        // camera until the full checks confirm the face; PostCheck locks the screen again if they do not
++                        let mut post_check = crate::overdrive_fast::PostCheck::new();
++                        let keep_going = std::sync::atomic::AtomicBool::new(false);
++                        // after a fast unlock: the last time the face was usable, and usable faces that did not match
++                        let mut post_seen = Instant::now();
++                        let mut post_misses = 0u32;
+ 
+                         while let Some(sample) = cam.next_ir_sample_interruptible(
+-                            &stop_clone,
++                            if post_check.armed() { &keep_going } else { &stop_clone },
+                             dark_gate.min_lit_luma(),
+                         ) {
+-                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                            if post_check.expired() {
++                                break;
++                            }
++                            if !post_check.armed() && stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
+                                 break;
+                             }
+                             emitter.stream_started();
+@@ -1267,10 +1484,46 @@
+                             };
+ 
+                             let frame = checker.orient(frame);
++
++                            // Surface Overdrive: fast unlock on this one frame, before the large recognizer runs at all
++                            if overdrive_fast_ok && !post_check.armed() {
++                                if let Ok((CaptureStatus::Usable, Some(res))) = checker.capture_status(&frame)
++                                    && let (Some(kpss), Some(mat_rgb), Some((x1, y1, x2, y2))) = (res.kpss, res.mat_rgb, res.bbox)
++                                {
++                                    let data = FaceData {
++                                        embedding: ndarray::Array1::zeros(0),
++                                        liveness_frame: Some(mat_rgb),
++                                        frame_size: (res.width, res.height),
++                                        bbox: [x1, y1, x2, y2],
++                                        kpss,
++                                        yaw: res.yaw,
++                                        pitch: res.pitch,
++                                    };
++                                    let score = crate::overdrive_fast::score(&username_clone, &data);
++                                    let live = !ir_model
++                                        || crop_ir_liveness_face(&data).ok().and_then(|face| {
++                                            ir_liveness_arc.blocking_lock().as_mut().and_then(|d| d.live_score(&face).ok())
++                                        }).is_some_and(|v| v.is_finite() && v >= ir_liveness_threshold as f32);
++                                    let attentive = !require_attention
++                                        || frame_is_attentive(&eye_state_arc, &data, None).unwrap_or(false);
++                                    info!(ms = overdrive_t0.elapsed().as_millis() as u64, ?score, live, attentive, "overdrive: fast unlock frame");
++                                    if score.is_some_and(|v| v >= crate::overdrive_fast::FAST_THRESHOLD) && live && attentive {
++                                        post_check.arm();
++                                        post_seen = Instant::now();
++                                        let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, ndarray::Array1::zeros(0)));
++                                        continue;
++                                    }
++                                }
++                            }
++
+                             let (status, embed_opt) = {
+                                 let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                                match process_frame_sync(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention) {
+-                                    Ok(res) => res,
++                                match process_frame_tracked(&mut checker, &mut recognizer, &frame, ir_model || duress_enabled || require_attention, last_match.as_ref()) {
++                                    Ok((status, data, reused)) => {
++                                        // Surface Overdrive: where the time of an unlock goes (one line per frame looked at)
++                                        info!(ms = overdrive_t0.elapsed().as_millis() as u64, ?status, reused, "overdrive: IR frame");
++                                        (status, data)
++                                    }
+                                     Err(error) => {
+                                         let message = format!("IR inference failed: {error:#}");
+                                         error!("{message}");
+@@ -1286,6 +1539,19 @@
+ 
+                             let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
+                             let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
++                            if status != CaptureStatus::Usable {
++                                last_match = None; // the face was lost: the next one is recognized again
++                            }
++                            // Surface Overdrive: after a fast unlock, a face gone for 0.7 s locks again at once (owner: waiting
++                            // the whole deadline with the desktop open was too long)
++                            if post_check.armed() {
++                                if status == CaptureStatus::Usable {
++                                    post_seen = Instant::now();
++                                } else if post_seen.elapsed() > crate::overdrive_fast::GONE_AFTER {
++                                    info!("overdrive: the face left after a fast unlock");
++                                    break;
++                                }
++                            }
+ 
+                             if status == CaptureStatus::Usable && let Some(data) = embed_opt {
+                                 let threshold = ir_threshold;
+@@ -1302,6 +1568,15 @@
+                                 tracing::debug!("IR match scores: {:?}", scores);
+ 
+                                 let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
++                                // Surface Overdrive: two usable faces in a row that are not the user's lock again at once
++                                if post_check.armed() {
++                                    post_misses = if matched { 0 } else { post_misses + 1 };
++                                    if post_misses >= 2 {
++                                        info!("overdrive: the full checks did not recognize the face after a fast unlock");
++                                        break;
++                                    }
++                                }
++                                last_match = matched.then(|| MatchedFace { embedding: data.embedding.clone(), bbox: data.bbox });
+                                 if matched {
+                                     let mut eye_probabilities = None;
+                                     if duress_enabled {
+@@ -1399,6 +1674,12 @@
+                                     }
+ 
+                                     if liveness_passed {
++                                        // Surface Overdrive: this face, embedded by the small recognizer, unlocks fast next time
++                                        crate::overdrive_fast::remember(&username_clone, &data);
++                                        if post_check.armed() {
++                                            post_check.confirm();
++                                            return;
++                                        }
+                                         let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, data.embedding));
+                                         return;
+                                     }
+@@ -1806,7 +2087,15 @@
+     }
+ 
+     #[test]
+-    fn attention_needs_consecutive_attentive_frames() {
++    fn bbox_iou_tells_the_same_face_from_another() {
++        let a = [100.0, 100.0, 200.0, 220.0];
++        assert!((bbox_iou(&a, &a) - 1.0).abs() < 1e-6);
++        assert!(bbox_iou(&a, &[104.0, 102.0, 205.0, 223.0]) >= SAME_FACE_IOU);
++        assert!(bbox_iou(&a, &[300.0, 100.0, 400.0, 220.0]) < SAME_FACE_IOU);
++    }
++
++    #[test]
++        fn attention_needs_consecutive_attentive_frames() {
+         let mut attention = AttentionTracker::default();
+         for _ in 1..ATTENTION_REQUIRED_FRAMES {
+             assert!(!attention.observe(true));
 --- a/crates/gazed/src/daemon/interface.rs
 +++ b/crates/gazed/src/daemon/interface.rs
-@@ -515,13 +515,21 @@
+@@ -357,7 +357,9 @@
+             )));
+         };
+         let sources = resolve_configured_sources(&cameras);
+-        let rgb_device = sources.rgb;
++        // Surface Overdrive: with the infrared camera alone configured, the front camera can still be enrollment's
++        // picture (the infrared one is unpleasant to look at); it captures nothing (GAZE_SURFACE_ENROLL_PREVIEW_RGB).
++        let (rgb_device, rgb_preview_only) = enroll_preview_rgb(sources.rgb, &sources.ir);
+         let ir_device = sources.ir;
+         let ir_node = sources.ir_node;
+         let emitter_enabled = cameras.emitter_enabled;
+@@ -379,6 +381,8 @@
+             };
+ 
+             let run_rgb = !rgb_device.is_empty();
++            // the infrared models' detector serves the preview-only front camera (same model)
++            let rgb_models = if rgb_preview_only { ir_models.clone() } else { rgb_models };
+             let mut run_ir = !ir_device.is_empty();
+             if run_ir && rgb_continues_without_ir(config.security.hybrid_policy(), run_rgb) {
+                 let source = ir_device.clone();
+@@ -440,6 +444,8 @@
+             let stop_flag = Arc::new(std::sync::atomic::AtomicBool::new(false));
+             let completed_steps_atomic = Arc::new(std::sync::atomic::AtomicU32::new(0));
+             let rgb_captured_for_step = Arc::new(std::sync::atomic::AtomicBool::new(false));
++            // Surface Overdrive: set when the infrared step has its frame and the camera is free again
++            let ir_released = Arc::new(std::sync::atomic::AtomicBool::new(false));
+             let step_signal = Arc::new(StepSignal::default());
+ 
+             let mut rgb_thread = None;
+@@ -454,6 +460,7 @@
+                 let completed_steps_clone = completed_steps_atomic.clone();
+                 let rgb_device_clone = rgb_device.clone();
+                 let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
++                let ir_released_clone = ir_released.clone();
+                 let step_signal_clone = step_signal.clone();
+                 let preview_tx_clone = preview_tx.clone();
+                 let orientation_clone = orientation.clone();
+@@ -464,6 +471,146 @@
+                     let mut preview = PreviewStream::new(preview_tx_clone);
+                     let mut pose_baseline = None;
+ 
++                    // Surface Overdrive: the front camera as the picture only. It finds the pose; at a held pose it hands the
++                    // camera to the infrared one for one lit frame (the two cannot stream together on this tablet), takes it
++                    // back as soon as that frame is in, and shows the picture while the pose is computed.
++                    if run_ir && rgb_preview_only {
++                        let _ = &recognizer_rgb_arc;
++                        let mut dead_streams = 0u32;
++                        let mut handed_step = usize::MAX;
++                        // brightness of the last picture shown, kept across the camera's reopenings
++                        let mut shown_level = 0.0f64;
++                        loop {
++                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                return;
++                            }
++                            if completed_steps_clone.load(std::sync::atomic::Ordering::Relaxed) >= max_steps {
++                                return;
++                            }
++                            if rgb_captured_for_step_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                && !ir_released_clone.load(std::sync::atomic::Ordering::Relaxed)
++                            {
++                                step_signal_clone.wait_while(|| {
++                                    !stop_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                        && rgb_captured_for_step_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                        && !ir_released_clone.load(std::sync::atomic::Ordering::Relaxed)
++                                });
++                                continue;
++                            }
++                            let mut cam = match Camera::open_rgb_privileged(
++                                &rgb_device_clone,
++                                config_clone.cameras.nonphysical_rgb_opt_in(),
++                            ) {
++                                Ok(c) => c,
++                                Err(e) => {
++                                    dead_streams += 1;
++                                    if dead_streams >= 3 {
++                                        let _ = tx.blocking_send(EnrollMsg::Error(format!("RGB Camera open error: {e}")));
++                                        return;
++                                    }
++                                    std::thread::sleep(Duration::from_millis(200));
++                                    continue;
++                                }
++                            };
++                            // the first frames after the camera opens are still finding their exposure (too bright, then
++                            // settling): the picture shown stays the last good one meanwhile, so the switch back from the
++                            // infrared camera does not flash (owner, 2026-12-10)
++                            let opened = std::time::Instant::now();
++                            let mut last_level = 0.0f64;
++                            let mut settled = false;
++                            let mut pose_stability = EnrollmentPoseStability::default();
++                            let mut pose_step = usize::MAX;
++                            let mut handed_off = false;
++                            while let Some(frame) = cam.next_interruptible(&stop_clone) {
++                                if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                    return;
++                                }
++                                let current_step = completed_steps_clone.load(std::sync::atomic::Ordering::Relaxed) as usize;
++                                if current_step >= max_steps as usize {
++                                    return;
++                                }
++                                if current_step != pose_step {
++                                    pose_step = current_step;
++                                    pose_stability.reset();
++                                }
++                                let frame = checker.orient(frame);
++                                // shown once the exposure has settled: two frames in a row of nearly the same brightness, after at
++                                // least 250 ms; 2 s at most (350 ms alone still flashed, owner 2026-12-10)
++                                let level = opencv::core::mean(&frame, &opencv::core::no_array())
++                                    .map(|m| (m[0] + m[1] + m[2]) / 3.0)
++                                    .unwrap_or(0.0);
++                                let previous = std::mem::replace(&mut last_level, level);
++                                if !settled {
++                                    let waited = opened.elapsed();
++                                    let steady = previous > 0.0 && (level - previous).abs() <= previous * 0.04;
++                                    // two white frames in a row are "steady" too: the picture must also be near as bright
++                                    // as the last one shown before the infrared camera took over
++                                    let like_before = shown_level <= 0.0 || (level - shown_level).abs() <= shown_level * 0.25;
++                                    settled = waited >= Duration::from_millis(2000)
++                                        || (waited >= Duration::from_millis(250) && steady && like_before && level < 235.0);
++                                }
++                                if !preview_worthy(&frame) || !settled {
++                                    continue;
++                                }
++                                shown_level = level;
++                                if current_step == handed_step {
++                                    // this pose is taken: only the picture until the next one is asked for
++                                    preview.offer(&frame);
++                                    continue;
++                                }
++                                let prompt = prompts[current_step];
++                                let mut pose_ready = false;
++                                let wanted = |yaw: f32, pitch: f32| {
++                                    let is_stable = pose_stability.update(prompt, yaw, pitch);
++                                    pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
++                                    pose_ready
++                                };
++                                let (status, marks, aligned) = match detect_pose(&mut checker, &frame, wanted) {
++                                    Ok(res) => res,
++                                    Err(error) => {
++                                        let message = format!("RGB inference failed: {error:#}");
++                                        error!("{message}");
++                                        let _ = tx.blocking_send(EnrollMsg::Error(message));
++                                        return;
++                                    }
++                                };
++                                let usable = status == CaptureStatus::Usable;
++                                preview.offer(&with_face_marks(&frame, marks.as_ref(), usable));
++                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
++                                if !usable {
++                                    pose_stability.reset();
++                                    continue;
++                                }
++                                if let Some((_, yaw, pitch)) = aligned.filter(|_| pose_ready) {
++                                    if prompt == EnrollPrompt::LookStraight {
++                                        pose_baseline = Some((yaw, pitch));
++                                    }
++                                    handed_step = current_step;
++                                    ir_released_clone.store(false, std::sync::atomic::Ordering::Relaxed);
++                                    handed_off = true;
++                                    break;
++                                }
++                            }
++                            // closed before the infrared thread is told: the two cannot stream together
++                            drop(cam);
++                            if handed_off {
++                                dead_streams = 0;
++                                rgb_captured_for_step_clone.store(true, std::sync::atomic::Ordering::Relaxed);
++                                step_signal_clone.notify();
++                                continue;
++                            }
++                            if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
++                                return;
++                            }
++                            dead_streams += 1;
++                            if dead_streams >= 3 {
++                                let _ = tx.blocking_send(EnrollMsg::Error("RGB camera stream stopped unexpectedly".into()));
++                                return;
++                            }
++                            std::thread::sleep(Duration::from_millis(200));
++                        }
++                    }
++
+                     // Cameras like the Logitech Brio 4K cannot stream RGB and IR at once, so
+                     // dual-spectrum mode releases the RGB camera once a step is captured.
+                     if run_ir {
+@@ -515,13 +662,21 @@
                                  }
  
                                  let frame = checker.orient(frame);
@@ -123,7 +612,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          Ok(res) => res,
                                          Err(error) => {
                                              let message = format!("RGB inference failed: {error:#}");
-@@ -534,16 +542,8 @@
+@@ -534,16 +689,8 @@
  
                                  let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -142,7 +631,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          if prompt == EnrollPrompt::LookStraight {
                                              pose_baseline = Some((data.yaw, data.pitch));
                                          }
-@@ -607,13 +607,21 @@
+@@ -607,13 +754,21 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -166,7 +655,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Ok(res) => res,
                                  Err(error) => {
                                      let message = format!("RGB inference failed: {error:#}");
-@@ -626,16 +634,8 @@
+@@ -626,16 +781,8 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -185,7 +674,15 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if prompt == EnrollPrompt::LookStraight {
                                      pose_baseline = Some((data.yaw, data.pitch));
                                  }
-@@ -749,8 +749,9 @@
+@@ -668,6 +815,7 @@
+                 let ir_device_clone = ir_device.clone();
+                 let ir_node_clone = ir_node.clone();
+                 let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
++                let ir_released_clone = ir_released.clone();
+                 let step_signal_clone = step_signal.clone();
+                 let preview_tx_clone = preview_tx.clone();
+                 let orientation_clone = orientation.clone();
+@@ -749,26 +897,39 @@
                                      }
                                  }
  
@@ -194,18 +691,60 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  let frame = checker.orient(frame);
 -                                preview.offer(&frame);
  
-                                 let (status, result_opt) = {
-                                     let mut recognizer = recognizer_ir_arc.blocking_lock();
-@@ -807,6 +808,8 @@
+-                                let (status, result_opt) = {
+-                                    let mut recognizer = recognizer_ir_arc.blocking_lock();
+-                                    match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
+-                                        Ok(res) => res,
++                                let (status, _, aligned) = match detect_pose(&mut checker, &frame, |_, _| true) {
++                                    Ok(res) => res,
++                                    Err(error) => {
++                                        let message = format!("IR inference failed: {error:#}");
++                                        error!("{message}");
++                                        let _ = tx.blocking_send(EnrollMsg::Error(message));
++                                        return;
++                                    }
++                                };
++
++                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
++
++                                if status == CaptureStatus::Usable && let Some((aligned, _, _)) = aligned {
++                                    // Surface Overdrive: the camera goes back to the front one before the recognizer
++                                    // runs (650 ms), so the preview returns sooner.
++                                    drop(cam);
++                                    drop(emitter);
++                                    ir_released_clone.store(true, std::sync::atomic::Ordering::Relaxed);
++                                    step_signal_clone.notify();
++                                    let embedding = match recognizer_ir_arc.blocking_lock().get_embedding(&aligned) {
++                                        Ok(embedding) => embedding,
+                                         Err(error) => {
+                                             let message = format!("IR inference failed: {error:#}");
+                                             error!("{message}");
+                                             let _ = tx.blocking_send(EnrollMsg::Error(message));
+                                             return;
+                                         }
+-                                    }
+-                                };
+-
+-                                let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
+-
+-                                if status == CaptureStatus::Usable && let Some(data) = result_opt {
+-                                    let _ = tx.blocking_send(EnrollMsg::Captured(current_step, Spectrum::Ir, data.embedding));
++                                    };
++                                    let _ = tx.blocking_send(EnrollMsg::Captured(current_step, Spectrum::Ir, embedding));
+                                     captured_step = step;
+                                     dead_streams = 0;
+                                     continue 'steps;
+@@ -807,6 +968,9 @@
                      let mut captured_for_step = false;
                      let mut pose_stability = EnrollmentPoseStability::default();
                      let mut pose_baseline = None;
 +                    // Surface Overdrive: the embedding of the chosen pose, computed off the camera loop.
 +                    let mut pending: Option<(usize, f32, f32, std::sync::mpsc::Receiver<anyhow::Result<ndarray::Array1<f32>>>)> = None;
++                    let mut last_marks: Option<(FaceMarks, bool)> = None;
  
                      while let Some(frame) = cam.next_interruptible(&stop_clone) {
                          if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
-@@ -824,6 +827,28 @@
+@@ -824,6 +988,28 @@
                              pose_stability.reset();
                          }
  
@@ -234,30 +773,40 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                          if captured_for_step {
                              std::thread::sleep(Duration::from_millis(100));
                              continue;
-@@ -842,10 +867,20 @@
-                         preview.offer(&frame);
+@@ -839,14 +1025,28 @@
+                         }
+ 
+                         let frame = checker.orient(frame);
+-                        preview.offer(&frame);
  
                          let prompt = prompts[current_step];
 +                        let mut pose_ready = false;
 +
 +                        if pending.is_some() {
 +                            // The pose is taken; the preview keeps flowing until its embedding is ready.
++                            preview.offer(&with_face_marks(&frame, last_marks.as_ref().map(|m| &m.0), true));
 +                            continue;
 +                        }
  
                          let (status, result_opt) = {
 -                            let mut recognizer = recognizer_ir_arc.blocking_lock();
 -                            match process_frame_sync(&mut checker, &mut recognizer, &frame, false) {
+-                                Ok(res) => res,
 +                            let wanted = |yaw: f32, pitch: f32| {
 +                                let is_stable = pose_stability.update(prompt, yaw, pitch);
 +                                pose_ready = is_stable && enrollment_pose_matches(prompt, yaw, pitch, pose_baseline);
 +                                pose_ready
 +                            };
-+                            match detect_aligned_when(&mut checker, &frame, wanted) {
-                                 Ok(res) => res,
++                            match detect_pose(&mut checker, &frame, wanted) {
++                                Ok((status, marks, aligned)) => {
++                                    last_marks = marks.map(|m| (m, status == CaptureStatus::Usable));
++                                    preview.offer(&with_face_marks(&frame, marks.as_ref(), status == CaptureStatus::Usable));
++                                    (status, aligned)
++                                }
                                  Err(error) => {
                                      let message = format!("IR inference failed: {error:#}");
-@@ -858,21 +893,14 @@
+                                     error!("{message}");
+@@ -858,21 +1058,14 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
  
@@ -287,6 +836,15 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                              }
                          } else {
                              pose_stability.reset();
+@@ -981,7 +1174,7 @@
+                                     i_status,
+                                 ).await;
+ 
+-                                let step_done = match (run_rgb, run_ir) {
++                                let step_done = match (run_rgb && !rgb_preview_only, run_ir) {
+                                     (true, true) => has_rgb_for_step && has_ir_for_step,
+                                     (true, false) => has_rgb_for_step,
+                                     (false, true) => has_ir_for_step,
 --- a/crates/gaze-vision/src/camera/source.rs
 +++ b/crates/gaze-vision/src/camera/source.rs
 @@ -817,7 +817,10 @@
@@ -301,3 +859,264 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  }
  
  /// Prefix that names a libcamera camera directly, e.g. `libcamera:\_SB_.PC00.LNK0` for an Intel
+--- a/crates/gazed/src/main.rs
++++ b/crates/gazed/src/main.rs
+@@ -8,6 +8,7 @@
+ mod liveness;
+ pub mod models;
+ mod orientation;
++mod overdrive_fast;
+ mod preview;
+ mod recognize;
+ mod tpm;
+@@ -86,6 +87,8 @@
+         )
+         .init();
+ 
++    overdrive_fast::bench_if_asked();
++
+     let args: Vec<_> = std::env::args_os().skip(1).collect();
+     anyhow::ensure!(
+         args.is_empty() || (args.len() == 1 && args[0] == "--migrate-legacy-templates"),
+@@ -177,6 +180,7 @@
+         models::ensure_models(MODELS_DIR, security.detector(), security.recognizer())?;
+ 
+     let sessions = daemon::ModelSessions::load(&det_path, &rec_path, &config)?;
++    overdrive_fast::preload(MODELS_DIR, security.detector(), &config.inference);
+ 
+     let liveness_detector = if daemon::rgb_liveness_needed(&config) {
+         let path = models::ensure_liveness_model(MODELS_DIR)?;
+--- a/crates/gaze-vision/src/inference/mod.rs
++++ b/crates/gaze-vision/src/inference/mod.rs
+@@ -128,6 +128,10 @@
+ }
+ 
+ pub(crate) fn default_inference_threads() -> usize {
++    // Surface Overdrive: GAZE_SURFACE_THREADS sets the intra-op threads (to measure; the Surface Go has 2 cores, 4 threads)
++    if let Some(n) = std::env::var("GAZE_SURFACE_THREADS").ok().and_then(|v| v.parse::<usize>().ok()) {
++        return n.clamp(1, 8);
++    }
+     inference_threads(std::thread::available_parallelism().map_or(1, usize::from))
+ }
+ 
+--- /dev/null
++++ b/crates/gazed/src/overdrive_fast.rs
+@@ -0,0 +1,218 @@
++// SPDX-License-Identifier: GPL-3.0-or-later
++//! Surface Overdrive: fast screen unlock, off unless `GAZE_SURFACE_FAST_UNLOCK=1` is in gazed's environment.
++//!
++//! On the Surface Go the configured recognizer (w600k_r50) needs 650 ms a face, and a normal unlock 1.3-1.5 s from the
++//! camera opening. With fast unlock, the lock screen opens on ONE infrared frame recognized by the small recognizer
++//! (w600k_mbf, about 50 ms) and judged live by the IR anti-spoof model on that frame. The camera then stays on for a few
++//! seconds and the normal checks run to the end (large recognizer against the enrolled faces, liveness over several
++//! frames with eye motion). If they do not confirm the face in time, every session is locked again.
++//!
++//! The small recognizer's embeddings cannot be compared with the enrolled ones (another model), so its templates are
++//! taken from the user's own normal unlocks: after each one confirmed by the large recognizer, the small one embeds the
++//! same frame. They are kept in memory only (nothing new is written to disk) and are gone when gazed restarts: the first
++//! unlock after that is a normal one.
++
++use std::collections::HashMap;
++use std::sync::{Mutex, OnceLock};
++use std::time::{Duration, Instant};
++
++use ndarray::Array1;
++use tracing::{info, warn};
++
++use crate::daemon::FaceData;
++use crate::recognize::FaceRecognizer;
++
++/// The small recognizer's own similarity for "same person"; stricter than Gaze's 0.3 for this model, since the large
++/// recognizer only confirms afterwards.
++pub const FAST_THRESHOLD: f32 = 0.5;
++/// How long the normal checks may take after a fast unlock before the sessions are locked again.
++pub const CONFIRM_WITHIN: Duration = Duration::from_secs(4);
++/// After a fast unlock, how long the face may be missing before the screen locks again.
++pub const GONE_AFTER: Duration = Duration::from_millis(700);
++const TEMPLATES_PER_USER: usize = 8;
++const SMALL_RECOGNIZER: &str = "w600k_mbf.onnx";
++
++pub fn enabled() -> bool {
++    std::env::var("GAZE_SURFACE_FAST_UNLOCK").is_ok_and(|v| v == "1")
++}
++
++static RECOGNIZER: OnceLock<Option<Mutex<FaceRecognizer>>> = OnceLock::new();
++static TEMPLATES: OnceLock<Mutex<HashMap<String, Vec<Array1<f32>>>>> = OnceLock::new();
++
++fn templates() -> &'static Mutex<HashMap<String, Vec<Array1<f32>>>> {
++    TEMPLATES.get_or_init(|| Mutex::new(HashMap::new()))
++}
++
++/// Loads the small recognizer (Gaze downloads its pack, buffalo_sc, checked by its SHA-256, when it is missing).
++/// Called once at start in the background; until it is ready, unlocks are normal ones.
++pub fn preload(models_dir: &str, detector: &str, inference: &gaze_core::config::InferenceConfig) {
++    if !enabled() {
++        return;
++    }
++    let models_dir = models_dir.to_owned();
++    let detector = detector.to_owned();
++    let inference = inference.clone();
++    std::thread::spawn(move || {
++        RECOGNIZER.get_or_init(|| {
++            let loaded = crate::models::ensure_models(&models_dir, &detector, SMALL_RECOGNIZER)
++                .and_then(|(_, rec)| FaceRecognizer::new_with_inference(&rec, &inference));
++            match loaded {
++                Ok(r) => {
++                    info!("overdrive: fast unlock ready (small recognizer loaded)");
++                    Some(Mutex::new(r))
++                }
++                Err(e) => {
++                    warn!("overdrive: fast unlock unavailable, the small recognizer did not load: {e:#}");
++                    None
++                }
++            }
++        });
++    });
++}
++
++fn embed(data: &FaceData) -> Option<Array1<f32>> {
++    let rec = RECOGNIZER.get()?.as_ref()?;
++    let frame = data.liveness_frame.as_ref()?;
++    let aligned = crate::align::align_face(frame, &data.kpss, 0).ok()?;
++    rec.lock().ok()?.get_embedding(&aligned).ok()
++}
++
++/// True when the user has templates of the small recognizer (a normal unlock happened since gazed started).
++pub fn armed(user: &str) -> bool {
++    enabled()
++        && RECOGNIZER.get().is_some_and(|r| r.is_some())
++        && templates().lock().is_ok_and(|t| t.get(user).is_some_and(|v| !v.is_empty()))
++}
++
++/// The best similarity of this face to the user's small-recognizer templates, or None when it cannot be judged.
++pub fn score(user: &str, data: &FaceData) -> Option<f32> {
++    let e = embed(data)?;
++    let t = templates().lock().ok()?;
++    t.get(user)?.iter().map(|k| k.dot(&e)).reduce(f32::max)
++}
++
++/// After a unlock confirmed by the large recognizer: the same frame, embedded by the small one, becomes a template.
++pub fn remember(user: &str, data: &FaceData) {
++    if !enabled() {
++        return;
++    }
++    let Some(e) = embed(data) else { return };
++    if let Ok(mut t) = templates().lock() {
++        let list = t.entry(user.to_owned()).or_default();
++        list.push(e);
++        if list.len() > TEMPLATES_PER_USER {
++            list.remove(0);
++        }
++        info!(templates = list.len(), "overdrive: fast unlock template kept");
++    }
++}
++
++/// Armed by a fast unlock; locks every session when dropped before `confirm()`, whatever way the camera thread ends
++/// (deadline, a lost face, an error).
++pub struct PostCheck {
++    since: Option<Instant>,
++    confirmed: bool,
++}
++
++impl PostCheck {
++    pub fn new() -> Self {
++        Self { since: None, confirmed: false }
++    }
++    pub fn arm(&mut self) {
++        self.since = Some(Instant::now());
++    }
++    pub fn armed(&self) -> bool {
++        self.since.is_some()
++    }
++    pub fn expired(&self) -> bool {
++        self.since.is_some_and(|s| s.elapsed() > CONFIRM_WITHIN)
++    }
++    pub fn confirm(&mut self) {
++        if let Some(s) = self.since {
++            info!(ms = s.elapsed().as_millis() as u64, "overdrive: fast unlock confirmed by the full checks");
++        }
++        self.confirmed = true;
++    }
++}
++
++impl Drop for PostCheck {
++    fn drop(&mut self) {
++        if self.since.is_some() && !self.confirmed {
++            warn!("overdrive: the full checks did not confirm a fast unlock in time, locking the screen again");
++            if let Err(e) = std::process::Command::new("loginctl").arg("lock-sessions").status() {
++                warn!("overdrive: loginctl lock-sessions failed: {e}");
++            }
++        }
++    }
++}
++
++/// Measures the models in `GAZE_SURFACE_BENCH` (a directory) on dummy inputs and exits: load time and the median of 15 runs
++/// after 3 warm-ups, for each `.onnx` whose input size is known from its name (or `GAZE_SURFACE_BENCH_SIZE` for detectors).
++/// Run as a separate process: `sudo env GAZE_SURFACE_BENCH=/var/cache/gaze /usr/bin/gazed`.
++pub fn bench_if_asked() {
++    let Ok(dir) = std::env::var("GAZE_SURFACE_BENCH") else { return };
++    let det_size: usize = std::env::var("GAZE_SURFACE_BENCH_SIZE").ok().and_then(|v| v.parse().ok()).unwrap_or(320);
++    // GAZE_SURFACE_BENCH_EP / GAZE_SURFACE_BENCH_DEVICE: another execution provider (openvino) and device (cpu, gpu)
++    let mut inference = gaze_core::config::InferenceConfig::default();
++    if let Ok(ep) = std::env::var("GAZE_SURFACE_BENCH_EP") {
++        inference.execution_provider = ep;
++    }
++    if let Ok(device) = std::env::var("GAZE_SURFACE_BENCH_DEVICE") {
++        inference.device = device;
++    }
++    println!("provider {} device {} threads {}", inference.execution_provider, inference.device,
++        std::env::var("GAZE_SURFACE_THREADS").unwrap_or_else(|_| "default".into()));
++    let mut paths: Vec<_> = std::fs::read_dir(&dir).map(|d| d.flatten().map(|e| e.path()).collect()).unwrap_or_default();
++    paths.sort();
++    for path in paths {
++        let name = path.file_name().and_then(|n| n.to_str()).unwrap_or("").to_owned();
++        if !name.ends_with(".onnx") {
++            continue;
++        }
++        let (h, w) = if name.starts_with("det_") {
++            (det_size, det_size)
++        } else if name.starts_with("w600k") || name.contains("r50") || name.contains("mbf") {
++            (112, 112)
++        } else if name.contains("eye") {
++            (32, 32)
++        } else if name.contains("flir") {
++            (128, 128)
++        } else {
++            continue;
++        };
++        let t = Instant::now();
++        let model = match gaze_vision::inference::ModelFile::verify(&path, None) {
++            Ok(m) => m,
++            Err(e) => { println!("{name}: {e:#}"); continue; }
++        };
++        let mut session = match gaze_vision::inference::create_session(&model, &inference) {
++            Ok((s, runtime)) => { println!("  {name}: runtime {:?}", runtime); s }
++            Err(e) => { println!("{name}: {e:#}"); continue; }
++        };
++        let load = t.elapsed().as_millis();
++        let input = ndarray::Array4::<f32>::zeros((1, 3, h, w));
++        let mut times = Vec::new();
++        let mut failed = None;
++        for i in 0..18 {
++            let t = Instant::now();
++            let view = match ort::value::TensorRef::from_array_view(&input) {
++                Ok(v) => v,
++                Err(e) => { failed = Some(format!("{e}")); break; }
++            };
++            if let Err(e) = session.run(ort::inputs![view]) {
++                failed = Some(format!("{e}"));
++                break;
++            }
++            if i >= 3 {
++                times.push(t.elapsed().as_secs_f64() * 1000.0);
++            }
++        }
++        if let Some(e) = failed {
++            println!("{name} {h}x{w}: run failed: {e}");
++            continue;
++        }
++        times.sort_by(|a, b| a.partial_cmp(b).unwrap());
++        println!("{name} {h}x{w}: load {load} ms, median {:.1} ms, min {:.1} ms", times[times.len() / 2], times[0]);
++    }
++    std::process::exit(0);
++}
