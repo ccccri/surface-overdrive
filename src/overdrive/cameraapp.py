@@ -22,9 +22,11 @@ import threading
 import time
 
 APP_ID = "org.surfaceoverdrive.Camera"
-# key, label, PipeWire node, pixel format
+# key, label, PipeWire node, pixel format. The infrared camera is the bridge's node for apps (ir/overdrive_irbridge.c,
+# wireplumber.conf.d/93-surface-overdrive-ir-camera.conf): 640x480 grey, with its own LED; no settings of ours.
 CAMERAS = (("front", "Front", "libcamera_input.__SB_.PCI0.LNK1", "NV12"),
-           ("rear", "Rear", "libcamera_input.__SB_.PCI0.LNK0", "NV12"))
+           ("rear", "Rear", "libcamera_input.__SB_.PCI0.LNK0", "NV12"),
+           ("ir", "Infrared", "overdrive_ir_camera", "GRAY8"))
 PREVIEW_MAX_WIDTH = 1280
 START_TRIES = 15                  # looks for the cameras every 2 s for half a minute
 STALL_SECONDS = 5                 # a preview without frames this long is started again

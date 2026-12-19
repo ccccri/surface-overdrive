@@ -30,6 +30,11 @@ class CamerasFromDump(unittest.TestCase):
         dump = [node("libcamera_input.__SB_.PCI0.LNK1", offered)]
         self.assertEqual(cameraapp.cameras_from_dump(dump, {"front": 2560})["front"]["size"], (2560, 1920))
 
+    def test_infrared_camera_in_grey(self):
+        dump = [node("overdrive_ir_camera", [(640, 480)], fmt="GRAY8"), node("overdrive_ir_camera", [(640, 480)])]
+        cams = cameraapp.cameras_from_dump(dump, {})
+        self.assertEqual(cams["ir"], {"label": "Infrared", "node": "overdrive_ir_camera", "size": (640, 480), "format": "GRAY8"})
+
     def test_no_formats_no_camera(self):
         self.assertEqual(cameraapp.cameras_from_dump([node("libcamera_input.__SB_.PCI0.LNK1", [])], {}), {})
         self.assertEqual(cameraapp.cameras_from_dump(None, {}), {})

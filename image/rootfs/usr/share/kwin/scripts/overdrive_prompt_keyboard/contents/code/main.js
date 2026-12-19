@@ -6,7 +6,7 @@
 // In tablet mode the keyboard now opens with the prompt.
 //
 // The prompt also fits its content again. It has a fixed size (minimum = maximum = its content) and updates it when a message
-// appears (a blue line) or is closed, but KWin does not resize a window that is already on screen to new limits: the
+// appears (Gaze's blue line) or is closed, but KWin does not resize a window that is already on screen to new limits: the
 // message pushed Details, OK and Cancel out of it (owner, 2026-12-10/11). While a prompt is open its limits are checked a few
 // times a second and the window is resized to them, keeping its middle where it was. KWin itself can resize it (tried on the
 // tablet: the buttons came back); the prompt's own request is what gets lost.
