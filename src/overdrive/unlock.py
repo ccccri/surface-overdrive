@@ -27,6 +27,7 @@ import shutil
 import sys
 
 STORE = "/var/lib/surface-overdrive/unlock"
+FACE_LOGIN = "/etc/gaze/login-enabled"           # face unlock is on for the login screen (gaze-kde-pam writes it)
 KINDS = ("pin", "pattern")
 MAX_TRIES = 5
 # scrypt cost: about a tenth of a second on the Pentium 4415Y, small next to PAM's two-second delay after a wrong try
@@ -248,13 +249,16 @@ def was_code(user, token, store=STORE):
 
 def pam_main(argv=None):
     """pam_exec ... expose_authtok: the typed text arrives on stdin, the user in PAM_USER. Exit 0 lets the user in.
-    With --was-code (the second line, after a refusal): exit 0 when the text was a wrong code, which ends the stack."""
+    With --was-code (the second line, after a refusal): exit 0 when the text was a wrong code, which ends the stack.
+    With --empty (login screen, after Gaze): exit 0 when nothing was typed and face unlock is on, which ends it too."""
     argv = sys.argv[1:] if argv is None else argv
     user = os.environ.get("PAM_USER", "")
     try:
         if os.getuid() != 0 and pwd.getpwuid(os.getuid()).pw_name != user:
             return 1                             # the lock screen of one user cannot try the code of another
         token = sys.stdin.buffer.read(4096).rstrip(b"\0").decode("utf-8", "replace")
+        if argv[:1] == ["--empty"]:
+            return 0 if token == "" and os.path.exists(FACE_LOGIN) else 1
         if argv == ["--was-code"]:
             return 0 if was_code(user, token) else 1
         if check(user, token):

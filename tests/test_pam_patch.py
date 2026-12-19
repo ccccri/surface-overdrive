@@ -22,6 +22,14 @@ class PamPatch(unittest.TestCase):
         self.assertIsNone(patch_pam.patch("auth include system-auth\n"))
         self.assertIsNone(patch_pam.patch(KDE + KDE))
 
+    def test_a_look_that_found_nobody_stops_before_the_password(self):
+        """Gaze's own tool puts its block above the first line that names a password module: ours, after the code."""
+        login = patch_pam.patch(KDE, login=True)
+        self.assertNotIn("--empty", patch_pam.patch(KDE))
+        self.assertEqual(patch_pam.patch(login, login=True), login)
+        order = [login.index(x) for x in ("unlock-check\n", "--was-code", "--empty before:pam_unix", "substack")]
+        self.assertEqual(order, sorted(order))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -83,7 +83,7 @@ RUN /src/ci/build_taskmanager.sh "$(cat /plasma-desktop-nvr)" /out && mkdir -p /
 FROM registry.fedoraproject.org/fedora:${FEDORA} AS login
 COPY --from=probe /login-nvr /
 RUN dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core python3 curl diffutils && dnf clean all
-COPY ci/build_login.sh ci/patch_unlock_pad.py /src/ci/
+COPY ci/build_login.sh ci/patch_unlock_pad.py ci/patch_login.py /src/ci/
 RUN /src/ci/build_login.sh "$(cat /login-nvr)" /out/rpms
 
 # ---- Plasma's sound controls rebuilt without "Raise maximum volume" (ci/build_plasma_pa.sh); nothing comes out when the patch does not fit

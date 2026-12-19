@@ -5,7 +5,7 @@
 #
 # The QML of the login screen is compiled into the greeter, so unlike the lock screen it cannot be edited in the image: the SRPM of
 # exactly that version is fetched from Koji and prepared with Fedora's own patches, ci/patch_unlock_pad.py edits Login.qml of that
-# tree, the difference becomes one more patch of the spec, and rpmbuild produces the packages with a ".overdriveN" release.
+# tree and ci/patch_login.py lets a face log in by itself, the difference becomes one more patch of the spec, and rpmbuild produces the packages with a ".overdriveN" release.
 # When Login.qml has a layout the patch was not written for, nothing is built (the output directory stays empty) and the image
 # keeps Fedora's package: the login screen then has the password field only, as before.
 set -euo pipefail
@@ -28,16 +28,19 @@ dnf -y builddep "$spec"
 rpmbuild --define "_topdir $top" -bp "$spec" >/dev/null
 qml=$(find "$top/BUILD" -path '*/src/frontend/greeter/qml/Login.qml' | head -1)
 [ -n "$qml" ] || { echo "warning: Login.qml not found in plasma-login-manager $nvr, keeping Fedora's package"; exit 0; }
+src=${qml%/src/frontend/greeter/qml/Login.qml}
 rel_path=src/frontend/greeter/qml/Login.qml
-rm -rf /tmp/pad && mkdir -p "/tmp/pad/a/${rel_path%/*}" "/tmp/pad/b/${rel_path%/*}"
-cp "$qml" "/tmp/pad/a/$rel_path"
-cp "$qml" "/tmp/pad/b/$rel_path"
+rm -rf /tmp/pad && mkdir -p /tmp/pad
+cp -r "$src" /tmp/pad/a
+cp -r "$src" /tmp/pad/b
 python3 "$here/patch_unlock_pad.py" login "/tmp/pad/b/$rel_path" | tee /tmp/pad/log
 if ! grep -q '^patched' /tmp/pad/log; then
     echo "warning: the login screen keeps the password field only (Fedora's package is used)"
     exit 0
 fi
-(cd /tmp/pad && diff -u "a/$rel_path" "b/$rel_path") > "$top/SOURCES/overdrive-unlock-pad.patch" || true
+# the face without a tap on Log In; changes nothing when the layout is not the one it was written for
+python3 "$here/patch_login.py" /tmp/pad/b
+(cd /tmp/pad && diff -ruN a b) > "$top/SOURCES/overdrive-unlock-pad.patch" || true
 test -s "$top/SOURCES/overdrive-unlock-pad.patch"
 
 python3 - "$spec" <<'EOF'

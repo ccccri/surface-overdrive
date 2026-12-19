@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-19
 
+- **Face unlock on the login screen too** (beta/face-unlock), after a restart, a log out or Switch User: touch the screen and look at it, no tap on Log In. With only the clock it does not look, so
+  logging out while looking at the tablet does not log in again. A PIN typed during a look waits for its end; a look that finds nobody is not a failed login and does not count towards the lock
+  of the account. sudo and the administrator prompts had the face already. To be tried.
 - **Face unlock recognizes the face again at the moment it opens** (beta/face-unlock): to be fast it recognized a face once and then followed it, so a photo of the user taken away in front of
   another live face could have opened the tablet. Found by reading the code after the owner's photo test.
 - **Face unlock refuses open eyes less often and looks without pauses** (beta/face-unlock): with the PIN pad up the infrared camera stays on up to 15 s at a time instead of 2.5 s on and

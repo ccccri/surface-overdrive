@@ -1,8 +1,10 @@
 import getpass
+import io
 import json
 import os
 import tempfile
 import unittest
+from unittest import mock
 
 from overdrive import unlock
 
@@ -72,6 +74,19 @@ class UnlockTest(unittest.TestCase):
             self.assertFalse(unlock.check(USER, "9" * 100, self.store))
         self.assertFalse(unlock.status(USER, self.store)["blocked"])
         self.assertTrue(unlock.check(USER, "2580", self.store))
+
+    def test_an_empty_text_ends_the_stack_only_with_face_unlock_on(self):
+        flag = os.path.join(tempfile.mkdtemp(), "login-enabled")
+        def run(text):
+            stdin = mock.Mock(buffer=io.BytesIO(text))
+            with mock.patch.object(unlock, "FACE_LOGIN", flag), mock.patch("sys.stdin", stdin), \
+                    mock.patch.dict(os.environ, PAM_USER=USER):
+                return unlock.pam_main(["--empty", "before:pam_unix"])
+        self.assertEqual(run(b"\0"), 1)
+        open(flag, "w").close()
+        self.assertEqual(run(b"\0"), 0)
+        self.assertEqual(run(b""), 0)
+        self.assertEqual(run(b"password\0"), 1)
 
     def test_was_code_tells_a_wrong_code_from_a_password(self):
         self.assertFalse(unlock.was_code(USER, "0000", self.store))          # no code set: everything is a password

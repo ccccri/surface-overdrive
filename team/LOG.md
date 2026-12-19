@@ -20,6 +20,17 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Face unlock on the login screen
+**Request:** (owner) build the image, they like it very much; and face unlock also at the login after a log out and after a reboot, in every field where they would type the admin password, the PIN or
+the pattern.
+**Found:** sudo, polkit (so pkexec) and the lock screen have it. The login screen had it in PAM only: Gaze runs when the form is sent, the pad never sends an empty one. An empty one that failed would
+have gone on to pam_unix and counted as a wrong password (faillock). Plasma's login daemon runs one check at a time and drops a second login without an answer.
+**Done:** ci/patch_login.py (Display.cpp/.h, Main.qml), a third line in plasmalogin's PAM stack (ci/patch_pam.py, `unlock-check --empty`), tests. Reasons in the head of ci/patch_login.py.
+**Verified off the tablet:** the packages build; the real greeter (X11, software rendering) against a fake login service: nothing with the clock alone, looks after a touch, none while typing, a
+password sent during a look is answered, the buttons still work, no more looks after one that ends at once. Gaze's own tool puts its PAM block where it must be. The changed login daemon
+itself has not run yet. (Escape crashes the greeter there, Fedora's too: KScreen DPMS without Wayland.)
+**Limits:** KWallet stays locked after a login by face, as after a PIN. A field that asks for another account's password (`su`) has no face.
+
 ## 2026-12-19 — claude — Second round of unlocks: better; a hole in the face tracking closed
 **Request:** (owner) much better, faster and more accurate; eyes closed never accepted, accepted as soon as they open. A photo on the phone: the first time it unlocked, but their own face was near
 and may have been the one seen. No printed photo at hand.
