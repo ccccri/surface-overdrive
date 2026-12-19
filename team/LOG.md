@@ -27,7 +27,10 @@ and may have been the one seen. No printed photo at hand.
 recognized, then a steady one appears with a jump in pose (pitch .28 to .39 in a frame) and opens in 0.7 s: it fits the owner's own face, it does not prove it. Reading the code for it: the
 embedding lent between frames (patch item 7) let a photo give the identity and a live face behind it the eyes and the liveness; what was seen of one face also counted for the next.
 **Done:** patch item 16: the opening frame is recognized anew and must look live itself; a lost or newly recognized face starts from nothing. The journal says "overdrive: last look" with the score.
-**Not done / open:** a photo on the phone with nobody else in view; the printed photo (waits for a printer); a stranger.
+**Photo on the phone, repeated by the owner with the new daemon:** three checks of about 11.5 s, a face found in some 60 frames, recognized as the owner in none, never opened. Then two
+unlocks with the real face in 0.74 and 0.82 s, last look .71 and .65 (threshold .5).
+**Switch User pressed by mistake:** the login screen of plasmalogin came up and the PIN brought the same session back. No face check there: PAM starts only when something is submitted.
+**Not done / open:** the printed photo (waits for a printer); a stranger.
 
 ## 2026-12-19 — claude — Open eyes refused, the LED's pauses, the end of an enrollment
 **Request:** (owner) closed eyes, both or one, never unlocked again; but open eyes are refused more often. The red LED goes on and off: scan all the time with the pad up, at longer intervals with
