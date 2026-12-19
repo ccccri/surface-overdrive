@@ -123,6 +123,10 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 
 ## 8. KWin, Plasma and the on-screen keyboard
 
+- **Looking at the lock screen without locking** (2026-12-19): copy the shell package to a folder, add to LockScreenUi.qml a Timer that sets the state and one that calls
+  `grabToImage(...).saveToFile()`, run `kscreenlocker_greet --testing` with that folder first in XDG_DATA_DIRS, QT_QPA_PLATFORM=offscreen, QT_QUICK_BACKEND=software (picture 800x600).
+- KWin's `forceActivate` shows the on-screen keyboard even when it is switched off (`mode` 0): whoever calls it must read `mode` first.
+
 - KWin (6.8.3 source read): an **input panel** (the keyboard) is always placed at the bottom centre by the bounding box of its input region, and the focused window is kept clear of it; therefore the floating keyboard is a
   second, layer-shell overlay window (`org.kde.layershell`) and the real input panel stays behind as one point. A keysym sent by an input method **loses its modifiers** for text-input-v3 clients, so Ctrl/Alt/Meta
   combinations and Esc/F-keys/arrows go out through our own `/dev/uinput` keyboard (`src/extrakeys.cpp` in the patch). `/dev/uinput` is writable by the seat user.

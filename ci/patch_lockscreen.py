@@ -72,6 +72,7 @@ CHANGES = [
 """)],
     # Restart, Shut Down and Log Out next to Sleep and Switch User. Nobody has typed the password at this point, so each
     # asks for a second tap within four seconds: a touch by accident (the tablet in a bag) does not switch it off.
+    # "Tap Again" and no more: "Tap Again to Restart" wrapped onto a second line, over "Use Password" below (owner, 2026-12-19)
     ("""                        visible: sessionManagement.canSwitchUser
                     }
                 ]
@@ -79,7 +80,7 @@ CHANGES = [
      """                        visible: sessionManagement.canSwitchUser
                     },
                     ActionButton {
-                        text: lockScreenRoot.armed === "reboot" ? "Tap Again to Restart" : "Restart"
+                        text: lockScreenRoot.armed === "reboot" ? "Tap Again" : "Restart"
                         icon.name: "system-reboot"
                         visible: sessionManagement.canReboot
                         onClicked: {
@@ -88,7 +89,7 @@ CHANGES = [
                         }
                     },
                     ActionButton {
-                        text: lockScreenRoot.armed === "shutdown" ? "Tap Again to Shut Down" : "Shut Down"
+                        text: lockScreenRoot.armed === "shutdown" ? "Tap Again" : "Shut Down"
                         icon.name: "system-shutdown"
                         visible: sessionManagement.canShutdown
                         onClicked: {
@@ -97,7 +98,7 @@ CHANGES = [
                         }
                     },
                     ActionButton {
-                        text: lockScreenRoot.armed === "logout" ? "Tap Again to Log Out" : "Log Out"
+                        text: lockScreenRoot.armed === "logout" ? "Tap Again" : "Log Out"
                         icon.name: "system-log-out"
                         visible: sessionManagement.canLogout
                         onClicked: {

@@ -3,7 +3,8 @@
 //
 // The prompt takes the focus without a touch on its field, and KWin shows the keyboard only after a touch: with no hardware
 // keyboard there was no way to type, short of opening the keyboard from the panel (which sent the prompt behind the window).
-// In tablet mode the keyboard now opens with the prompt.
+// In tablet mode the keyboard now opens with the prompt, unless the on-screen keyboard is switched off (mode 0): forceActivate
+// shows it even then (owner, 2026-12-19). The panel's item still opens it by hand.
 //
 // The prompt also fits its content again. It has a fixed size (minimum = maximum = its content) and updates it when a message
 // appears (Gaze's blue line) or is closed, but KWin does not resize a window that is already on screen to new limits: the
@@ -44,7 +45,11 @@ workspace.windowAdded.connect(w => {
         // A moment later, once the prompt has the focus.
         const t = new QTimer();
         t.singleShot = true;
-        t.timeout.connect(() => callDBus("org.kde.KWin", "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard", "forceActivate"));
+        t.timeout.connect(() => callDBus("org.kde.KWin", "/VirtualKeyboard", "org.freedesktop.DBus.Properties", "Get",
+                                         "org.kde.kwin.VirtualKeyboard", "mode", mode => {
+            if (mode !== 0)
+                callDBus("org.kde.KWin", "/VirtualKeyboard", "org.kde.kwin.VirtualKeyboard", "forceActivate");
+        }));
         t.start(300);
     });
 });

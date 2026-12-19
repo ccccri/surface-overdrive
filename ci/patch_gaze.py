@@ -11,6 +11,7 @@
 
 The settings (cameras, security) are not patched here: src/overdrive/face.py writes them, at build time and on the tablet.
 """
+import shutil
 import sys
 from pathlib import Path
 
@@ -137,6 +138,7 @@ void GazeKcm::setSurfaceFace(bool on)
 # (file, text, replacement): the enrollment dialog fitted to the tablet (owner, 2026-12-08: black bars around the preview, the
 # content could be dragged about and "Done" swung sideways)
 KCM_REPLACE = (
+    ("ui/main.qml", "import QtQuick.Layouts\n", "import QtQuick.Effects\nimport QtQuick.Layouts\n"),
     ("ui/main.qml",
      """        preferredWidth: Kirigami.Units.gridUnit * 22
 """,
@@ -186,6 +188,23 @@ KCM_REPLACE = (
                     fillMode: Image.PreserveAspectCrop
                     cache: false
                     visible: kcm.preview.length > 0
+                    // no new picture for a moment: the infrared camera is taking the face (EnrollRing.qml)
+                    property bool still: false
+                    onSourceChanged: { still = false; stillTimer.restart(); }
+                    layer.enabled: blurAmount > 0
+                    property real blurAmount: still && enrollRing.visible ? 1 : 0
+                    Behavior on blurAmount { NumberAnimation { duration: 250 } }
+                    layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: previewImage.blurAmount; autoPaddingEnabled: false }
+                    Timer { id: stillTimer; interval: 300; onTriggered: previewImage.still = true }
+                }
+                EnrollRing {
+                    id: enrollRing
+                    anchors.fill: parent
+                    visible: kcm.enrollState === "running" && kcm.preview.length > 0
+                    progress: kcm.steps > 0 ? kcm.progress / kcm.steps : 0
+                    faceOk: kcm.faceHint.length === 0
+                    capturing: previewImage.still
+                    accent: Kirigami.Theme.highlightColor
                 }
                 QQC2.BusyIndicator {
                     anchors.centerIn: parent
@@ -195,6 +214,7 @@ KCM_REPLACE = (
                     id: turnArrow
                     readonly property string pose: kcm.enrollPromptId
                     visible: kcm.enrollState === "running"
+                             && !previewImage.still
                              && (pose === "look-left" || pose === "look-right" || pose === "look-up" || pose === "look-down")
                     // the picture is a mirror: "look left" points to the screen's left
                     source: pose === "look-left" ? "go-previous-symbolic" : pose === "look-right" ? "go-next-symbolic"
@@ -233,6 +253,10 @@ KCM_REPLACE = (
 )
 
 
+# our own files beside the page (ci/gaze/): CMake takes every file of ui/
+KCM_NEW = ("EnrollRing.qml",)
+
+
 def patch_kcm(texts):
     """{file: text} with the switch added; raises ValueError when an anchor is not there exactly once."""
     out = dict(texts)
@@ -267,6 +291,8 @@ def main(argv):
             names = {name for name, _, _ in KCM + KCM_REPLACE}
             for name, text in patch_kcm({n: (path / n).read_text() for n in names}).items():
                 (path / name).write_text(text)
+            for new in KCM_NEW:
+                shutil.copyfile(Path(__file__).resolve().parent / "gaze" / new, path / "ui" / new)
     except (OSError, ValueError) as e:
         print("error: %s: %s" % (path, e), file=sys.stderr)
         return 1

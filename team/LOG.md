@@ -20,6 +20,17 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — First evening of beta/face-unlock: enrollment ring, prompt keyboard, restart label
+**Request:** (owner, after enrolling 3 times and one test in Gaze's page) "Tap again to restart" covers the password button; the keyboard opens with the admin prompt even
+when switched off; the oval and the dots are ugly, the front camera's picture is right, the freeze at each capture less horrible please. Pad and rotation: perfect.
+**Done:** `ci/patch_lockscreen.py` "Tap Again"; KWin script `overdrive_prompt_keyboard` reads the keyboard's mode and leaves it alone at 0 (forceActivate ignores the mode);
+gazed no longer draws on the preview; `ci/gaze/EnrollRing.qml` + blur in Gaze's page (`ci/patch_gaze.py`).
+**Found:** the freeze is the hand-over RGB -> IR -> RGB (both cameras share the image unit): IR open 0.3 s, RGB reopen 0.65 s, then exposure: it can be dressed up, not removed, while the
+picture comes from the front camera. Gaze's test took 0.64 s from request to release with w600k_mbf.
+**Verified:** on the tablet: keyboard with mode 0/1 and a pkexec prompt, old script (shown in both) and new (only in 1); lock screen drawn off-screen with the button armed, old and new.
+**Not done / open:** the ring and blur on the tablet; real unlocks, strangers, spoofing.
+**Next:** the owner tries the lock screen with the face; read `overdrive: IR frame` and the result in gazed's journal.
+
 ## 2026-12-19 — claude — Recognizer accuracy, Gaze back on beta/face-unlock
 **Request:** "passiamo allo sblocco facciale"; the owner allowed the LFW download (lfw.tgz, pairs.txt, figshare).
 **Done:** accuracy of the recognizers (KNOWLEDGE "Recognizer accuracy on LFW", tools/dev/bench/lfw); D-037: small recognizer at 0.5. Branch `beta/face-unlock` from main:

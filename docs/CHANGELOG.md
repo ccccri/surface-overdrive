@@ -4,6 +4,11 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-19
 
+- **"Tap Again" on the lock screen's Restart, Shut Down and Log Out:** "Tap Again to Restart" took two lines, covered "Use Password" and shrank the PIN pad. Seen in a
+  hidden copy of the lock screen drawn on the tablet, before and after; not yet on the real one.
+- **The on-screen keyboard stays away from the administrator prompt when it is switched off** in the panel. Verified on the tablet, before and after.
+- **Enrolling a face** (beta/face-unlock): a ring of fine marks that fills up replaces the oval and the dots, and the picture blurs under a running light while the infrared
+  camera takes its turn (about a second per pose) instead of just freezing. Drawn in a mock-up; not yet judged on the tablet.
 - **The screen turns sooner:** Fedora's iio-sensor-proxy looked at the accelerometer every 700 ms; rebuilt to look every 150 ms. Verified on
   the tablet by the owner (test copy); the sensor log shows events 0.15 s apart in steps instead of 0.70 s.
 

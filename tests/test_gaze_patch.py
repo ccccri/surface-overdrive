@@ -35,7 +35,7 @@ class KcmPatchTest(unittest.TestCase):
         "gazekcm.cpp": ('#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n'
                         '    m_prompt = i18n("Starting enrollment…");\n'
                         "    const QString id = args.at(4).toString();\n"),
-        "ui/main.qml": ('    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
+        "ui/main.qml": ('import QtQuick.Layouts\n    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
                         "        preferredWidth: Kirigami.Units.gridUnit * 22\n"
                         "        onClosed: kcm.stopEnroll()\n"
                         "            Rectangle {\n"
@@ -74,6 +74,8 @@ class KcmPatchTest(unittest.TestCase):
         self.assertIn("Layout.preferredHeight: Math.round(width / enrollDialog.overdriveAspect)", qml)                                      # that fits the tablet's screen without scrolling
         self.assertIn("source: kcm.preview", qml)                            # the camera's picture
         self.assertIn('pose === "look-left" ? "go-previous-symbolic"', qml)  # an arrow over it
+        self.assertIn("EnrollRing {", qml)                                  # the ring over it, and the blur while the infrared camera works
+        self.assertIn("import QtQuick.Effects", qml)
         self.assertIn("m_promptId = id;", out["gazekcm.cpp"])
         self.assertIn("READ enrollPromptId", out["gazekcm.h"])
         self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
