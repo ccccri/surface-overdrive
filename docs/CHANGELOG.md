@@ -4,6 +4,8 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-19
 
+- **Face unlock recognizes the face again at the moment it opens** (beta/face-unlock): to be fast it recognized a face once and then followed it, so a photo of the user taken away in front of
+  another live face could have opened the tablet. Found by reading the code after the owner's photo test.
 - **Face unlock refuses open eyes less often and looks without pauses** (beta/face-unlock): with the PIN pad up the infrared camera stays on up to 15 s at a time instead of 2.5 s on and
   2.5 s off; with only the clock it looks 2.5 s every 6 s, for a minute. The eye check is set on the owner's numbers and holding still no longer counts as "not live". To be tried.
 - **Enrolling a face:** stronger blur while capturing, and a closing screen ("Your face is saved") instead of the last picture standing still.

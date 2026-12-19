@@ -20,6 +20,15 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Second round of unlocks: better; a hole in the face tracking closed
+**Request:** (owner) much better, faster and more accurate; eyes closed never accepted, accepted as soon as they open. A photo on the phone: the first time it unlocked, but their own face was near
+and may have been the one seen. No printed photo at hand.
+**Found** (21 checks in the journal): steady open eyes 0.6-0.8 s; three checks of 12 s with 100% of the frames closed, none opened. Photo: for 7 s a face comes and goes and is almost never
+recognized, then a steady one appears with a jump in pose (pitch .28 to .39 in a frame) and opens in 0.7 s: it fits the owner's own face, it does not prove it. Reading the code for it: the
+embedding lent between frames (patch item 7) let a photo give the identity and a live face behind it the eyes and the liveness; what was seen of one face also counted for the next.
+**Done:** patch item 16: the opening frame is recognized anew and must look live itself; a lost or newly recognized face starts from nothing. The journal says "overdrive: last look" with the score.
+**Not done / open:** a photo on the phone with nobody else in view; the printed photo (waits for a printer); a stranger.
+
 ## 2026-12-19 — claude — Open eyes refused, the LED's pauses, the end of an enrollment
 **Request:** (owner) closed eyes, both or one, never unlocked again; but open eyes are refused more often. The red LED goes on and off: scan all the time with the pad up, at longer intervals with
 only the clock. Enrollment: stronger blur, and at the end no standing picture (live picture, something made of the scan, or only a message).

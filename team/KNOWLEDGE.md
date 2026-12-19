@@ -125,6 +125,7 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 
 - **Looking at the lock screen without locking** (2026-12-19): copy the shell package to a folder, add to LockScreenUi.qml a Timer that sets the state and one that calls
   `grabToImage(...).saveToFile()`, run `kscreenlocker_greet --testing` with that folder first in XDG_DATA_DIRS, QT_QPA_PLATFORM=offscreen, QT_QUICK_BACKEND=software (picture 800x600).
+- Any shortcut that carries a result from one frame to the next must be checked again on the frame that unlocks (2026-12-19, patch item 16).
 - The models of Gaze expect normally lit pictures: the tablet's infrared frames (mean 5-20 of 255) must be brightened before the eye model (2026-12-19).
 - KWin's `forceActivate` shows the on-screen keyboard even when it is switched off (`mode` 0): whoever calls it must read `mode` first.
 
