@@ -1,0 +1,4 @@
+FROM registry.fedoraproject.org/fedora:45
+RUN dnf5 -y -q install --setopt=install_weak_deps=False qt6-qtdeclarative-devel qt6-qtsvg qt6-qtbase-gui kf6-kirigami kf6-qqc2-desktop-style kf6-kcmutils \
+    kf6-kcoreaddons kf6-ki18n breeze-icon-theme google-noto-sans-fonts mesa-dri-drivers mesa-libGL mesa-libEGL xorg-x11-server-Xvfb dbus-daemon \
+    python3-dbus python3-gobject xdotool ImageMagick && dnf5 clean all

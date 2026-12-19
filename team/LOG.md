@@ -20,6 +20,15 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Closed eyes: the pictures were too dark; capture message in the ring
+**Request:** (owner, after about 20 attempts) eyes closed gently, as asleep, unlock nearly every time; squeezed shut they do not, one eye squeezed neither. The ring was gone and the flash was
+black: say "capturing the face" with a spinner or a picture instead, and keep the ring in Improve too.
+**Found:** (1) the journal shows 0.00 "closed" on those frames: the model was sure. Infrared frames have a mean of 5-17 of 255. On public photos darkened to a quarter the model finds 8% of the
+closed eyes (12 pairs), 100% after bringing each crop to a mean of 120; open eyes called closed: 6% of 600. (2) the page installed by hand had been built from a tree patched by an older
+`patch_gaze.py`, which took it for done: no ring at all, and the empty picture drawn black. The CI image starts from Gaze's own files and did not have this.
+**Done:** `EyeStateClassifier::brighten` (patch item 12); message and tick in `EnrollRing.qml`; `patch_gaze.py` refuses a tree patched by another version; `tools/dev/gazepage`.
+**Verified:** the real page with a fake gazed: ring, message, tick, done. **Not done / open:** the owner's closed eyes with the new check; spoofing.
+
 ## 2026-12-19 — claude — First real unlocks; closed eyes; flash over the hand-over
 **Request:** (owner) the ring is great, hide the camera switch with a flash or anything; could it learn from every unlock? Results: light and dark fine and fast, a little slower
 when moving; head turned and a hand over the face refused; **one eye closed unlocked; both closed sometimes unlocked**.

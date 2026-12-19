@@ -3,21 +3,27 @@
 // gazed drew on the face were ugly, and the picture froze at every capture).
 // Fine marks around a round opening, outside of which the picture is a little darker; the marks fill up as the poses are taken.
 // At each capture the front camera gives way to the infrared one for about a second (they cannot run together) and no picture
-// comes: "capturing" then flashes the opening white like a camera's flash and keeps it lit, breathing, until the picture is back,
-// with a light running around the ring. The still picture is hidden meanwhile (the page blurs what is left around the opening).
+// comes: "capturing" then says so in the opening, over the still picture blurred and darkened, with a light running around the
+// ring; a tick replaces the face as soon as the pose is taken.
 import QtQuick
+import org.kde.kirigami as Kirigami
 
 Item {
     id: ring
 
-    property real progress: 0           // 0..1, the poses taken
+    property real progress: target      // the same, animated
     property bool faceOk: true          // false while the page has something to say about the face (too far, too dark...)
     property bool capturing: false
     property color accent: "#3daee9"
     readonly property int marks: 72
     readonly property real opening: Math.min(width, height) * 0.8
     property real sweep: 0
-    property real breath: 0
+    property real before: 0             // the poses taken when this capture began
+    readonly property bool taken: capturing && target > before + 0.001
+    property real target: 0             // 0..1, the poses taken
+    property string capturingText
+    property string takenText
+    onCapturingChanged: if (capturing) before = target
 
     Behavior on progress { NumberAnimation { duration: 500; easing.type: Easing.OutCubic } }
     NumberAnimation on sweep {
@@ -26,29 +32,6 @@ Item {
         running: ring.capturing && ring.visible
     }
 
-    SequentialAnimation on breath {
-        loops: Animation.Infinite
-        running: ring.capturing && ring.visible
-        NumberAnimation { from: 0; to: 1; duration: 700; easing.type: Easing.InOutSine }
-        NumberAnimation { from: 1; to: 0; duration: 700; easing.type: Easing.InOutSine }
-    }
-
-    Rectangle {     // the flash: at once on, slowly off over the picture that is back
-        id: flash
-        anchors.centerIn: parent
-        width: ring.opening + 2
-        height: width
-        radius: width / 2
-        antialiasing: true
-        color: Qt.tint("white", Qt.alpha(ring.accent, 0.04 + 0.16 * ring.breath))
-        opacity: 0
-        visible: opacity > 0
-        states: State { name: "lit"; when: ring.capturing; PropertyChanges { target: flash; opacity: 1 } }
-        transitions: [
-            Transition { to: "lit"; NumberAnimation { property: "opacity"; duration: 90 } },
-            Transition { from: "lit"; NumberAnimation { property: "opacity"; duration: 450; easing.type: Easing.OutQuad } }
-        ]
-    }
     Rectangle {     // darker outside the opening: a round frame thick enough to reach the corners
         readonly property real thick: ring.width
         anchors.centerIn: parent
@@ -82,6 +65,51 @@ Item {
                 opacity: Math.max(mark.glow, mark.taken ? 1 : ring.faceOk ? 0.75 : 0.35)
                 Behavior on height { NumberAnimation { duration: 200 } }
                 Behavior on color { ColorAnimation { duration: 300 } }
+            }
+        }
+    }
+    Rectangle {     // over the still picture: what is happening
+        id: note
+        anchors.centerIn: parent
+        width: ring.opening + 2
+        height: width
+        radius: width / 2
+        antialiasing: true
+        color: Qt.rgba(0.06, 0.08, 0.1, 0.72)
+        opacity: 0
+        visible: opacity > 0
+        states: State { name: "shown"; when: ring.capturing; PropertyChanges { target: note; opacity: 1 } }
+        transitions: [
+            Transition { to: "shown"; NumberAnimation { property: "opacity"; duration: 120 } },
+            Transition { from: "shown"; NumberAnimation { property: "opacity"; duration: 350; easing.type: Easing.OutQuad } }
+        ]
+        Column {
+            anchors.centerIn: parent
+            width: parent.width * 0.8
+            spacing: Kirigami.Units.largeSpacing
+            Kirigami.Icon {
+                anchors.horizontalCenter: parent.horizontalCenter
+                width: Math.round(ring.opening * 0.3)
+                height: width
+                source: ring.taken ? "checkmark-symbolic" : "user-identity-symbolic"
+                isMask: true
+                color: ring.taken ? ring.accent : "white"
+                SequentialAnimation on opacity {
+                    loops: Animation.Infinite
+                    running: ring.capturing && !ring.taken
+                    alwaysRunToEnd: true
+                    NumberAnimation { to: 0.45; duration: 500; easing.type: Easing.InOutSine }
+                    NumberAnimation { to: 1; duration: 500; easing.type: Easing.InOutSine }
+                }
+            }
+            Text {
+                width: parent.width
+                horizontalAlignment: Text.AlignHCenter
+                wrapMode: Text.WordWrap
+                text: ring.taken ? ring.takenText : ring.capturingText
+                color: "white"
+                font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.3
+                font.bold: true
             }
         }
     }

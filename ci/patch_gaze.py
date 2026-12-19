@@ -205,9 +205,11 @@ KCM_REPLACE = (
                     id: enrollRing
                     anchors.fill: parent
                     visible: kcm.enrollState === "running" && kcm.preview.length > 0
-                    progress: kcm.steps > 0 ? kcm.progress / kcm.steps : 0
+                    target: kcm.steps > 0 ? kcm.progress / kcm.steps : 0
                     faceOk: kcm.faceHint.length === 0
                     capturing: previewImage.still
+                    capturingText: i18n("Capturing your face…")
+                    takenText: i18n("Captured")
                     accent: Kirigami.Theme.highlightColor
                 }
                 QQC2.BusyIndicator {
@@ -265,6 +267,9 @@ def patch_kcm(texts):
     """{file: text} with the switch added; raises ValueError when an anchor is not there exactly once."""
     out = dict(texts)
     if KCM_MARK in out.get("ui/main.qml", ""):
+        # a page patched by an older version of this file must not pass for done (2026-12-19: an old ring-less page was installed)
+        if any(replacement not in out[name] for name, _, replacement in KCM_REPLACE):
+            raise ValueError("patched by another version of this script: start from Gaze's own files")
         return out
     for name, anchor, insert in KCM:
         text = out[name]

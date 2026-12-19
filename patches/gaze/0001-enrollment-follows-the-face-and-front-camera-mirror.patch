@@ -29,7 +29,8 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    the IR anti-spoof model still look at every frame. A lost face is recognized again.
 
 12. Eyes closed sometimes unlocked (owner, 2026-12-19): the eye model reads three crops of each eye instead of one, five frames in a
-    row must be attentive instead of three, twelve once the eyes have looked closed. Numbers of every reading in the journal
+    row must be attentive instead of three, twelve once the eyes have looked closed. Each crop is first brought to a mean of 120: the
+    infrared pictures are so dark that the model called gently closed eyes open. Numbers of every reading in the journal
     ("overdrive: eyes", "overdrive: live"). Temporary.
 13. An empty preview picture announces each hand-over to the infrared camera (PreviewStream::pause): the page shows a flash.
 
@@ -914,7 +915,15 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
          assert!(!budget.frame_spent(Spectrum::Ir, 1));
 --- a/crates/gazed/src/duress.rs
 +++ b/crates/gazed/src/duress.rs
-@@ -42,7 +42,11 @@
+@@ -23,6 +23,7 @@
+ const EYE_CROP_IPD_RATIO: f32 = 0.5;
+ const PIXEL_MEAN: f32 = 127.0;
+ const PIXEL_SCALE: f32 = 255.0;
++const EYE_CROP_MEAN: f32 = 120.0;
+ const CLOSED_CLASS: usize = 0;
+ const CLASS_COUNT: usize = 2;
+ 
+@@ -42,7 +43,11 @@
      }
  
      fn eye_transform(eye: (f32, f32), ipd: f32) -> Option<Matrix3<f32>> {
@@ -927,7 +936,26 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
          if !side.is_finite() || side <= f32::EPSILON || !eye.0.is_finite() || !eye.1.is_finite() {
              return None;
          }
-@@ -97,10 +101,20 @@
+@@ -78,6 +83,18 @@
+         tensor
+     }
+ 
++    /// Surface Overdrive (owner, 2026-12-19: gently closed eyes unlocked): the infrared pictures are dark (mean 5-20 of 255) and the
++    /// model, trained on normal ones, calls every dark eye open. Each crop is brought to the same mean brightness first; on
++    /// public photos darkened to a quarter that takes the closed eyes found from 8% to 100%.
++    fn brighten(crop: &mut RgbImage) -> f32 {
++        let mean = crop.as_raw().iter().map(|v| *v as f32).sum::<f32>() / crop.as_raw().len().max(1) as f32;
++        let gain = EYE_CROP_MEAN / mean.max(4.0);
++        for v in crop.iter_mut() {
++            *v = (*v as f32 * gain).round().clamp(0.0, 255.0) as u8;
++        }
++        mean
++    }
++
+     fn closed_probability_from_output(data: &[f32]) -> anyhow::Result<f32> {
+         if data.len() != CLASS_COUNT {
+             anyhow::bail!(
+@@ -97,12 +114,24 @@
          img: &impl GenericImageView<Pixel = Rgb<u8>>,
          eyes: [(f32, f32); 2],
      ) -> anyhow::Result<[f32; 2]> {
@@ -947,8 +975,30 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 -            let transform = Self::eye_transform(eye, ipd)
 +            let transform = Self::eye_transform_at(eye, ipd, ratio)
                  .ok_or_else(|| anyhow::anyhow!("degenerate eye landmarks"))?;
-             let crop = crate::align::warp_affine(img, &transform, INPUT_SIZE, INPUT_SIZE);
+-            let crop = crate::align::warp_affine(img, &transform, INPUT_SIZE, INPUT_SIZE);
++            let mut crop = crate::align::warp_affine(img, &transform, INPUT_SIZE, INPUT_SIZE);
++            let mean = Self::brighten(&mut crop);
++            tracing::debug!(mean, "Eye crop brightness");
              let tensor = Self::pre_process(&crop);
+             let inputs = ort::inputs![TensorRef::from_array_view(&tensor)?];
+             let outputs = self.session.run(inputs)?;
+@@ -256,6 +285,16 @@
+     }
+ 
+     #[test]
++    fn a_dark_eye_is_brightened_and_keeps_its_contrast() {
++        let mut crop = RgbImage::from_fn(INPUT_SIZE, INPUT_SIZE, |x, _| Rgb([if x < 16 { 10 } else { 20 }; 3]));
++        assert!((EyeStateClassifier::brighten(&mut crop) - 15.0).abs() < 1e-3);
++        assert_eq!((crop.get_pixel(0, 0)[0], crop.get_pixel(31, 0)[0]), (80, 160));
++        let mut black = RgbImage::new(INPUT_SIZE, INPUT_SIZE);
++        EyeStateClassifier::brighten(&mut black);
++        assert!(black.as_raw().iter().all(|v| *v == 0));
++    }
++
++    #[test]
+     fn eye_transform_centres_a_half_ipd_square_on_the_eye() {
+         let transform = EyeStateClassifier::eye_transform((100.0, 50.0), 64.0).unwrap();
+         let centre = transform * nalgebra::Vector3::new(100.0, 50.0, 1.0);
 --- a/crates/gazed/src/main.rs
 +++ b/crates/gazed/src/main.rs
 @@ -8,6 +8,7 @@
