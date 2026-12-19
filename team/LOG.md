@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — Accelerometer read every 150 ms
+**Request:** "la rotazione è molto più veloce, puoi migliorarla ancora?", then "ora è perfetto, passiamo allo sblocco facciale".
+**Done:** `ci/build_iio_sensor_proxy.sh` rebuilds Fedora's iio-sensor-proxy with 150 ms instead of 700 ms; stage and install in the Containerfile.
+**Verified:** built in a fedora:45 container; the binary ran on the tablet (overlay, gone at restart), owner: perfect; event times multiples of 0.15 s.
+The Containerfile stage itself is not yet built (CI does it).
+**Not done / open:** the 350 ms turn animation is unchanged (owner is happy).
+**Next:** face unlock from zero: model accuracy (LFW, waits for the owner's yes), then Gaze on a beta branch.
+
 ## 2026-12-18 — claude — Pad size, the real causes; lock screen slow to turn back to landscape
 **Request:** pad "gigante" after a relock, then small again; then "è solo molto lento a ridimensionarsi, risolvi tutto" (landscape after portrait
 takes seconds, worse with several turns in a row).

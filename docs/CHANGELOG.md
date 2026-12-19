@@ -2,6 +2,11 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-19
+
+- **The screen turns sooner:** Fedora's iio-sensor-proxy looked at the accelerometer every 700 ms; rebuilt to look every 150 ms. Verified on
+  the tablet by the owner (test copy); the sensor log shows events 0.15 s apart in steps instead of 0.70 s.
+
 ## 2026-12-18
 
 - **The lock screen turns back to landscape at once** (it stayed frozen at the portrait size for about 5 s): after the turn it

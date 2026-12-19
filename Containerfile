@@ -42,6 +42,7 @@ RUN rpm -q --qf '%{VERSION}-%{RELEASE}' libcamera > /libcamera-nvr && rpm -qa --
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-login-manager > /login-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-pa > /plasma-pa-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' powerdevil > /powerdevil-nvr \
+    && rpm -q --qf '%{VERSION}-%{RELEASE}' iio-sensor-proxy > /iio-sensor-proxy-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-discover > /discover-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' pipewire > /pipewire-nvr \
     && rpm -q --qf '%{VERSION}-%{RELEASE}' plasma-desktop > /plasma-desktop-nvr \
@@ -98,6 +99,13 @@ COPY --from=probe /powerdevil-nvr /
 RUN dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core python3 curl diffutils && dnf clean all
 COPY ci/build_powerdevil.sh ci/patch_powerdevil.py /src/ci/
 RUN /src/ci/build_powerdevil.sh "$(cat /powerdevil-nvr)" /out/rpms
+
+# ---- The accelerometer read every 150 ms instead of 700, so that the screen turns sooner (ci/build_iio_sensor_proxy.sh)
+FROM registry.fedoraproject.org/fedora:${FEDORA} AS iiosensor
+COPY --from=probe /iio-sensor-proxy-nvr /
+RUN dnf -y install --setopt=install_weak_deps=False rpm-build dnf-plugins-core python3 curl && dnf clean all
+COPY ci/build_iio_sensor_proxy.sh /src/ci/
+RUN mkdir -p /out/rpms && /src/ci/build_iio_sensor_proxy.sh "$(cat /iio-sensor-proxy-nvr)" /out/rpms
 
 # ---- Discover without an "Update Issue" for its own repeated firmware metadata download (ci/build_discover.sh); nothing comes
 # out when the patch does not fit
@@ -258,6 +266,13 @@ RUN set -eux; \
         dnf5 -y install /tmp/pd-rpms/powerdevil-[0-9]*.rpm; rpm -q powerdevil | grep -q overdrive; \
     else echo "warning: stock powerdevil (brightness popup scrolls sideways too)"; fi; \
     rm -rf /tmp/pd-rpms; dnf5 clean all
+# The accelerometer read more often, when ci/build_iio_sensor_proxy.sh could make it
+COPY --from=iiosensor /out/rpms /tmp/iio-rpms
+RUN set -eux; \
+    if ls /tmp/iio-rpms/iio-sensor-proxy-[0-9]*.rpm >/dev/null 2>&1; then \
+        dnf5 -y install /tmp/iio-rpms/iio-sensor-proxy-[0-9]*.rpm; rpm -q iio-sensor-proxy | grep -q overdrive; \
+    else echo "warning: stock iio-sensor-proxy (turns start up to 0.7 s late)"; fi; \
+    rm -rf /tmp/iio-rpms; dnf5 clean all
 # Discover without the "Update Issue" at every start, when ci/build_discover.sh could make it
 COPY --from=discover /out/rpms /tmp/discover-rpms
 RUN set -eux; \

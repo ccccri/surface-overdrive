@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-18 by claude (pad size causes, lock screen turn 5 s -> 0.1 s)
+**Last updated:** 2026-12-19 by claude (accelerometer read every 150 ms; face unlock next)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
