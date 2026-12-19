@@ -34,7 +34,9 @@ class KcmPatchTest(unittest.TestCase):
                       "    uint steps() const { return m_steps; }\n    uint m_steps = 0;\n"),
         "gazekcm.cpp": ('#include <QFile>\nK_PLUGIN_CLASS_WITH_JSON(GazeKcm, "kcm_gaze.json")\n'
                         '    m_prompt = i18n("Starting enrollment…");\n'
-                        "    const QString id = args.at(4).toString();\n"),
+                        "    const QString id = args.at(4).toString();\n"
+                        "void GazeKcm::onPreviewFrame(const QDBusMessage &message)\n{\n"
+                        '    if (m_enrollState != QLatin1String("running") || message.arguments().isEmpty()) {\n        return;\n    }\n'),
         "ui/main.qml": ('import QtQuick.Layouts\n    title: i18n("Enrolled Faces")\n    header: ColumnLayout {\n        spacing: Kirigami.Units.smallSpacing\n'
                         "        preferredWidth: Kirigami.Units.gridUnit * 22\n"
                         "        onClosed: kcm.stopEnroll()\n"
@@ -77,6 +79,8 @@ class KcmPatchTest(unittest.TestCase):
         self.assertIn("EnrollRing {", qml)                                  # the ring over it, and the blur while the infrared camera works
         self.assertIn("import QtQuick.Effects", qml)
         self.assertIn("m_promptId = id;", out["gazekcm.cpp"])
+        self.assertIn("m_capturing = message.arguments().at(0).toByteArray().isEmpty();", out["gazekcm.cpp"])
+        self.assertIn("READ capturing", out["gazekcm.h"])
         self.assertIn("READ enrollPromptId", out["gazekcm.h"])
         self.assertIn("Flickable.StopAtBounds", qml)                       # no dragging about
         self.assertNotIn("gridUnit * 14", qml)

@@ -20,6 +20,16 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-19 — claude — First real unlocks; closed eyes; flash over the hand-over
+**Request:** (owner) the ring is great, hide the camera switch with a flash or anything; could it learn from every unlock? Results: light and dark fine and fast, a little slower
+when moving; head turned and a hand over the face refused; **one eye closed unlocked; both closed sometimes unlocked**.
+**Found:** 16 attempts in the journal: ten in 0.5-1.4 s. In every slow one with a frontal face the recognizer had matched at its first frame (0.3-0.5 s) and the wait was for the eye
+or live checks, so learning new templates would not speed them up. The eye check took three frames in a row (0.15 s) and retried for 6 s: about a hundred chances for a misreading.
+Eye model on 4,411 LFW faces in grey: clear closed eyes are found, single readings are noisy.
+**Done:** Gaze patch items 12 and 13, `EnrollRing.qml` flash, numbers of each eye and live reading in the journal.
+**Not done / open:** whether closed eyes are now refused on the owner; learning from unlocks: not done (a face accepted by mistake would be learned); spoofing.
+**Next:** owner repeats open / both closed / one closed, five each; set the threshold and crops from the logged numbers.
+
 ## 2026-12-19 — claude — First evening of beta/face-unlock: enrollment ring, prompt keyboard, restart label
 **Request:** (owner, after enrolling 3 times and one test in Gaze's page) "Tap again to restart" covers the password button; the keyboard opens with the admin prompt even
 when switched off; the oval and the dots are ugly, the front camera's picture is right, the freeze at each capture less horrible please. Pad and rotation: perfect.

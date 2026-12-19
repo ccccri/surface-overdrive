@@ -4,6 +4,9 @@ What was added, what broke, and what fixed it. Newest first. "Verified" means tr
 
 ## 2026-12-19
 
+- **Face unlock is stricter about closed eyes** (beta/face-unlock): the owner's closed eyes sometimes unlocked. Each eye is read three times per frame, five good frames in a
+  row are needed instead of three, and twelve (about 0.6 s) once the eyes have looked closed. Not yet proven on the owner's eyes.
+- **Enrolling a face:** the ring's opening flashes white and stays lit while the infrared camera takes its turn, so the frozen picture is no longer seen.
 - **"Tap Again" on the lock screen's Restart, Shut Down and Log Out:** "Tap Again to Restart" took two lines, covered "Use Password" and shrank the PIN pad. Seen in a
   hidden copy of the lock screen drawn on the tablet, before and after; not yet on the real one.
 - **The on-screen keyboard stays away from the administrator prompt when it is switched off** in the panel. Verified on the tablet, before and after.

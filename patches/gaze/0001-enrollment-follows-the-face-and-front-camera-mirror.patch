@@ -28,6 +28,11 @@ Gaze (gazed) for the Surface Go: enrollment that follows the face, and the front
    last matched face (IoU >= 0.6, frame to frame), that embedding is reused (process_frame_tracked); liveness, attention and
    the IR anti-spoof model still look at every frame. A lost face is recognized again.
 
+12. Eyes closed sometimes unlocked (owner, 2026-12-19): the eye model reads three crops of each eye instead of one, five frames in a
+    row must be attentive instead of three, twelve once the eyes have looked closed. Numbers of every reading in the journal
+    ("overdrive: eyes", "overdrive: live"). Temporary.
+13. An empty preview picture announces each hand-over to the infrared camera (PreviewStream::pause): the page shows a flash.
+
 Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit stops the image build (D-029).
 10. Fast unlock (overdrive_fast.rs), off unless GAZE_SURFACE_FAST_UNLOCK=1: the lock screen opens on one IR frame recognized by
     the small recognizer (w600k_mbf, its pack downloaded by Gaze) and judged live by the IR anti-spoof model; the camera stays on
@@ -77,7 +82,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                  let step_signal_clone = step_signal.clone();
                  let preview_tx_clone = preview_tx.clone();
                  let orientation_clone = orientation.clone();
-@@ -473,6 +480,146 @@
+@@ -473,6 +480,147 @@
                      let mut preview = PreviewStream::new(preview_tx_clone);
                      let mut pose_baseline = None;
  
@@ -198,6 +203,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +                                    handed_step = current_step;
 +                                    ir_released_clone.store(false, std::sync::atomic::Ordering::Relaxed);
 +                                    handed_off = true;
++                                    preview.pause();
 +                                    break;
 +                                }
 +                            }
@@ -224,7 +230,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                      // Cameras like the Logitech Brio 4K cannot stream RGB and IR at once, so
                      // dual-spectrum mode releases the RGB camera once a step is captured.
                      if run_ir {
-@@ -524,13 +671,21 @@
+@@ -524,13 +672,21 @@
                                  }
  
                                  let frame = checker.orient(frame);
@@ -248,7 +254,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          Ok(res) => res,
                                          Err(error) => {
                                              let message = format!("RGB inference failed: {error:#}");
-@@ -543,16 +698,8 @@
+@@ -543,16 +699,8 @@
  
                                  let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -267,7 +273,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          if prompt == EnrollPrompt::LookStraight {
                                              pose_baseline = Some((data.yaw, data.pitch));
                                          }
-@@ -616,13 +763,21 @@
+@@ -616,13 +764,21 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -291,7 +297,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Ok(res) => res,
                                  Err(error) => {
                                      let message = format!("RGB inference failed: {error:#}");
-@@ -635,16 +790,8 @@
+@@ -635,16 +791,8 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Rgb, status));
  
@@ -310,7 +316,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if prompt == EnrollPrompt::LookStraight {
                                      pose_baseline = Some((data.yaw, data.pitch));
                                  }
-@@ -677,6 +824,7 @@
+@@ -677,6 +825,7 @@
                  let ir_device_clone = ir_device.clone();
                  let ir_node_clone = ir_node.clone();
                  let rgb_captured_for_step_clone = rgb_captured_for_step.clone();
@@ -318,7 +324,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                  let step_signal_clone = step_signal.clone();
                  let preview_tx_clone = preview_tx.clone();
                  let orientation_clone = orientation.clone();
-@@ -758,26 +906,39 @@
+@@ -758,26 +907,39 @@
                                      }
                                  }
  
@@ -370,7 +376,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                      captured_step = step;
                                      dead_streams = 0;
                                      continue 'steps;
-@@ -816,6 +977,8 @@
+@@ -816,6 +978,8 @@
                      let mut captured_for_step = false;
                      let mut pose_stability = EnrollmentPoseStability::default();
                      let mut pose_baseline = None;
@@ -379,7 +385,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                      while let Some(frame) = cam.next_interruptible(&stop_clone) {
                          if stop_clone.load(std::sync::atomic::Ordering::Relaxed) {
-@@ -833,6 +996,28 @@
+@@ -833,6 +997,28 @@
                              pose_stability.reset();
                          }
  
@@ -408,7 +414,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                          if captured_for_step {
                              std::thread::sleep(Duration::from_millis(100));
                              continue;
-@@ -848,14 +1033,27 @@
+@@ -848,14 +1034,27 @@
                          }
  
                          let frame = checker.orient(frame);
@@ -440,7 +446,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  Err(error) => {
                                      let message = format!("IR inference failed: {error:#}");
                                      error!("{message}");
-@@ -867,21 +1065,14 @@
+@@ -867,21 +1066,14 @@
  
                          let _ = tx.try_send(EnrollMsg::Status(current_step, Spectrum::Ir, status));
  
@@ -470,7 +476,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                              }
                          } else {
                              pose_stability.reset();
-@@ -990,7 +1181,7 @@
+@@ -990,7 +1182,7 @@
                                      i_status,
                                  ).await;
  
@@ -632,7 +638,85 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  // Strip the square padding first, since its black bars read as a replay bezel
  // to the anti-spoof model.
  pub(super) fn crop_liveness_face(data: &FaceData) -> anyhow::Result<image::RgbImage> {
-@@ -1158,6 +1302,9 @@
+@@ -355,21 +499,35 @@
+ pub(super) const ATTENTION_CLOSED_THRESHOLD: f32 = 0.5;
+ // One frame of eye state is too noisy to trust with glasses or distance; a run of
+ // attentive frames keeps a single misread closed eye from unlocking.
+-pub(super) const ATTENTION_REQUIRED_FRAMES: u32 = 3;
++// Surface Overdrive (owner, 2026-12-19: eyes closed sometimes unlocked): five frames instead of three
++// (about 0.1 s more). Every check lasts up to six seconds, so closed eyes got about a hundred chances of a lucky run:
++// once a frame has looked closed, the eyes must look open for ATTENTION_FRAMES_AFTER_CLOSED in a row (about 0.6 s).
++pub(super) const ATTENTION_REQUIRED_FRAMES: u32 = 5;
++pub(super) const ATTENTION_FRAMES_AFTER_CLOSED: u32 = 12;
++/// Sides of the squares cut around each eye, times the eyes' distance: the mean of three readings is steadier than one.
++pub(super) const EYE_CROPS: [f32; 3] = [0.5, 0.75, 1.0];
+ 
+ #[derive(Default)]
+ pub(super) struct AttentionTracker {
+     streak: u32,
++    doubted: bool,
+ }
+ 
+ impl AttentionTracker {
+     pub(super) fn observe(&mut self, attentive: bool) -> bool {
++        self.observe_face(attentive, true)
++    }
++
++    /// Surface Overdrive: a face that is only turned away (`front` false) starts the run again but raises no doubt.
++    pub(super) fn observe_face(&mut self, attentive: bool, front: bool) -> bool {
+         self.streak = if attentive {
+             self.streak.saturating_add(1)
+         } else {
++            self.doubted |= front;
+             0
+         };
+-        self.streak >= ATTENTION_REQUIRED_FRAMES
++        let needed = if self.doubted { ATTENTION_FRAMES_AFTER_CLOSED } else { ATTENTION_REQUIRED_FRAMES };
++        self.streak >= needed
+     }
+ }
+ 
+@@ -388,9 +546,21 @@
+     let classifier = guard.as_mut().ok_or_else(|| {
+         anyhow::anyhow!("eye-state check is enabled but the eye-state model is unavailable")
+     })?;
+-    let probabilities = classifier.closed_probabilities(&rgb, [eyes[0], eyes[1]])?;
+-    tracing::debug!(?probabilities, "Eye state probabilities");
+-    Ok(probabilities)
++    let mut mean = [0.0f32; 2];
++    let mut seen = [[0.0f32; 2]; EYE_CROPS.len()];
++    for (ratio, at) in EYE_CROPS.into_iter().zip(seen.iter_mut()) {
++        *at = classifier.closed_probabilities_at(&rgb, [eyes[0], eyes[1]], ratio)?;
++        mean[0] += at[0] / EYE_CROPS.len() as f32;
++        mean[1] += at[1] / EYE_CROPS.len() as f32;
++    }
++    info!(
++        yaw = format!("{:.2}", data.yaw),
++        pitch = format!("{:.2}", data.pitch),
++        closed = format!("{mean:.2?}"),
++        crops = format!("{seen:.2?}"),
++        "overdrive: eyes"
++    );
++    Ok(mean)
+ }
+ 
+ pub(super) fn frame_is_attentive(
+@@ -399,10 +569,10 @@
+     known_eye_probabilities: Option<[f32; 2]>,
+ ) -> anyhow::Result<bool> {
+     if !gaze_vision::face::is_front_facing(data.yaw, data.pitch) {
+-        tracing::debug!(
+-            yaw = data.yaw,
+-            pitch = data.pitch,
+-            "Attention check rejected frame: not front-facing"
++        info!(
++            yaw = format!("{:.2}", data.yaw),
++            pitch = format!("{:.2}", data.pitch),
++            "overdrive: eyes not looked at, the face is turned"
+         );
+         return Ok(false);
+     }
+@@ -1158,6 +1328,9 @@
                      let require_attention = require_attention;
                      let duress_threshold = duress_cfg.effective_closed_threshold();
                      let duress_hold = duress_cfg.effective_hold();
@@ -642,7 +726,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                      ir_thread = Some(std::thread::spawn(move || {
                          if ir_model && ir_liveness_arc.blocking_lock().is_none() {
-@@ -1213,13 +1360,25 @@
+@@ -1213,13 +1386,25 @@
                          let mut ir_live_scores: Vec<f32> = Vec::new();
                          let mut duress = DuressTracker::new(duress_hold);
                          let mut attention = AttentionTracker::default();
@@ -670,7 +754,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  break;
                              }
                              emitter.stream_started();
-@@ -1267,10 +1426,46 @@
+@@ -1267,10 +1452,46 @@
                              };
  
                              let frame = checker.orient(frame);
@@ -719,7 +803,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                      Err(error) => {
                                          let message = format!("IR inference failed: {error:#}");
                                          error!("{message}");
-@@ -1286,6 +1481,19 @@
+@@ -1286,6 +1507,19 @@
  
                              let latest_embed = embed_opt.as_ref().map(|d| d.embedding.clone());
                              let status_sent = tx.try_send(VerifyMsg::Status(Spectrum::Ir, status, latest_embed, cam.fps())).is_ok();
@@ -739,7 +823,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
  
                              if status == CaptureStatus::Usable && let Some(data) = embed_opt {
                                  let threshold = ir_threshold;
-@@ -1302,6 +1510,15 @@
+@@ -1302,6 +1536,15 @@
                                  tracing::debug!("IR match scores: {:?}", scores);
  
                                  let matched = scores.iter().any(|(_, _, _, passed, _)| *passed);
@@ -755,7 +839,25 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                  if matched {
                                      let mut eye_probabilities = None;
                                      if duress_enabled {
-@@ -1399,6 +1616,12 @@
+@@ -1335,7 +1578,8 @@
+                                                 return;
+                                             }
+                                         };
+-                                        let passed = attention.observe(attentive);
++                                        let front = gaze_vision::face::is_front_facing(data.yaw, data.pitch);
++                                        let passed = attention.observe_face(attentive, front);
+                                         let blocked = !passed && (attention_blocked || !attentive);
+                                         if blocked != attention_blocked {
+                                             attention_blocked = blocked;
+@@ -1378,6 +1622,7 @@
+                                             };
+                                             drop(live_guard);
+                                             ir_live_scores.push(live_score);
++                                            info!(score = format!("{live_score:.2}"), motion = format!("{:.4}", motion.motion_ratio), moving = motion.live, "overdrive: live");
+                                             liveness_passed = crate::liveness::ir_liveness_passes(
+                                                 &ir_live_scores,
+                                                 ir_liveness_threshold as f32,
+@@ -1399,6 +1644,12 @@
                                      }
  
                                      if liveness_passed {
@@ -768,7 +870,7 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
                                          let _ = tx.blocking_send(VerifyMsg::Success(Spectrum::Ir, data.embedding));
                                          return;
                                      }
-@@ -1806,7 +2029,15 @@
+@@ -1806,13 +2057,21 @@
      }
  
      #[test]
@@ -785,6 +887,68 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
          let mut attention = AttentionTracker::default();
          for _ in 1..ATTENTION_REQUIRED_FRAMES {
              assert!(!attention.observe(true));
+         }
+         assert!(!attention.observe(false));
+-        for _ in 1..ATTENTION_REQUIRED_FRAMES {
++        for _ in 1..ATTENTION_FRAMES_AFTER_CLOSED {
+             assert!(!attention.observe(true));
+         }
+         assert!(attention.observe(true));
+@@ -1821,6 +2080,17 @@
+     }
+ 
+     #[test]
++    fn a_turned_face_starts_again_but_raises_no_doubt() {
++        let mut attention = AttentionTracker::default();
++        assert!(!attention.observe(true));
++        assert!(!attention.observe_face(false, false));
++        for _ in 1..ATTENTION_REQUIRED_FRAMES {
++            assert!(!attention.observe(true));
++        }
++        assert!(attention.observe(true));
++    }
++
++    #[test]
+     fn duress_refunds_stay_per_camera_and_reset_with_the_phase() {
+         let mut budget = VerifyFrameBudget::default();
+         assert!(!budget.frame_spent(Spectrum::Ir, 1));
+--- a/crates/gazed/src/duress.rs
++++ b/crates/gazed/src/duress.rs
+@@ -42,7 +42,11 @@
+     }
+ 
+     fn eye_transform(eye: (f32, f32), ipd: f32) -> Option<Matrix3<f32>> {
+-        let side = ipd * EYE_CROP_IPD_RATIO;
++        Self::eye_transform_at(eye, ipd, EYE_CROP_IPD_RATIO)
++    }
++
++    fn eye_transform_at(eye: (f32, f32), ipd: f32, ratio: f32) -> Option<Matrix3<f32>> {
++        let side = ipd * ratio;
+         if !side.is_finite() || side <= f32::EPSILON || !eye.0.is_finite() || !eye.1.is_finite() {
+             return None;
+         }
+@@ -97,10 +101,20 @@
+         img: &impl GenericImageView<Pixel = Rgb<u8>>,
+         eyes: [(f32, f32); 2],
+     ) -> anyhow::Result<[f32; 2]> {
++        self.closed_probabilities_at(img, eyes, EYE_CROP_IPD_RATIO)
++    }
++
++    /// Surface Overdrive: with the side of the square cut around each eye as a parameter (times the eyes' distance).
++    pub fn closed_probabilities_at(
++        &mut self,
++        img: &impl GenericImageView<Pixel = Rgb<u8>>,
++        eyes: [(f32, f32); 2],
++        ratio: f32,
++    ) -> anyhow::Result<[f32; 2]> {
+         let ipd = (eyes[0].0 - eyes[1].0).hypot(eyes[0].1 - eyes[1].1);
+         let mut probabilities = [0.0; 2];
+         for (eye, probability) in eyes.into_iter().zip(probabilities.iter_mut()) {
+-            let transform = Self::eye_transform(eye, ipd)
++            let transform = Self::eye_transform_at(eye, ipd, ratio)
+                 .ok_or_else(|| anyhow::anyhow!("degenerate eye landmarks"))?;
+             let crop = crate::align::warp_affine(img, &transform, INPUT_SIZE, INPUT_SIZE);
+             let tensor = Self::pre_process(&crop);
 --- a/crates/gazed/src/main.rs
 +++ b/crates/gazed/src/main.rs
 @@ -8,6 +8,7 @@
@@ -1033,6 +1197,54 @@ Applied by ci/build_gaze.sh with `patch -p1 --forward`; a hunk that does not fit
 +    }
 +    std::process::exit(0);
 +}
+--- a/crates/gazed/src/preview.rs
++++ b/crates/gazed/src/preview.rs
+@@ -68,6 +68,11 @@
+         let (frames, rx) = std::sync::mpsc::sync_channel::<Mat>(1);
+         let encoder = std::thread::spawn(move || {
+             while let Ok(frame) = rx.recv() {
++                // Surface Overdrive: see `pause`
++                if frame.empty() {
++                    let _ = tx.blocking_send(Vec::new());
++                    continue;
++                }
+                 match encode_preview(&frame) {
+                     Ok(jpeg) => {
+                         let _ = tx.try_send(jpeg);
+@@ -83,6 +88,14 @@
+         }
+     }
+ 
++    /// Surface Overdrive: tells the page that no picture comes for a moment (the infrared camera takes its turn), with an
++    /// empty picture. Never dropped, unlike the others, and after the last one offered.
++    pub fn pause(&mut self) {
++        if let Some(frames) = self.frames.as_ref() {
++            let _ = frames.send(Mat::default());
++        }
++    }
++
+     pub fn offer(&mut self, frame: &Mat) {
+         let Some(frames) = self.frames.as_ref() else {
+             return;
+@@ -199,6 +212,18 @@
+     }
+ 
+     #[tokio::test]
++    async fn a_pause_arrives_after_the_last_picture() {
++        let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
++        let mut stream = PreviewStream::new(tx);
++        stream.offer(&bgr_frame(64, 48));
++        stream.pause();
++        drop(stream);
++        assert!(!rx.recv().await.unwrap().is_empty());
++        assert!(rx.recv().await.unwrap().is_empty());
++        assert!(rx.recv().await.is_none());
++    }
++
++    #[tokio::test]
+     async fn the_encoder_thread_stops_with_the_stream() {
+         let (tx, mut rx) = tokio::sync::mpsc::channel::<Vec<u8>>(4);
+         let stream = PreviewStream::new(tx);
 --- a/crates/gaze-vision/src/camera/source.rs
 +++ b/crates/gaze-vision/src/camera/source.rs
 @@ -813,7 +813,10 @@

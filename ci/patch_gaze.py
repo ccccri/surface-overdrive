@@ -126,12 +126,18 @@ void GazeKcm::setSurfaceFace(bool on)
 """ % KCM_MARK),
     # the id of the current enrollment prompt (look-left, captured...), for the arrow drawn over the picture
     ("gazekcm.h", "    Q_PROPERTY(uint steps READ steps NOTIFY enrollChanged)\n",
-     "    Q_PROPERTY(QString enrollPromptId READ enrollPromptId NOTIFY enrollChanged)\n"),
+     "    Q_PROPERTY(QString enrollPromptId READ enrollPromptId NOTIFY enrollChanged)\n"
+     "    Q_PROPERTY(bool capturing READ capturing NOTIFY previewChanged)\n"),
     ("gazekcm.h", "    uint steps() const { return m_steps; }\n",
-     "    QString enrollPromptId() const { return m_promptId; }\n"),
-    ("gazekcm.h", "    uint m_steps = 0;\n", "    QString m_promptId;\n"),
+     "    QString enrollPromptId() const { return m_promptId; }\n    bool capturing() const { return m_capturing; }\n"),
+    ("gazekcm.h", "    uint m_steps = 0;\n", "    QString m_promptId;\n    bool m_capturing = false;\n"),
     ("gazekcm.cpp", "    const QString id = args.at(4).toString();\n", "    m_promptId = id;\n"),
-    ("gazekcm.cpp", "    m_prompt = i18n(\"Starting enrollment…\");\n", "    m_promptId.clear();\n"),
+    ("gazekcm.cpp", "    m_prompt = i18n(\"Starting enrollment…\");\n", "    m_promptId.clear();\n    m_capturing = false;\n"),
+    # an empty picture: the front camera gives way to the infrared one, none comes until it is back (PreviewStream::pause)
+    ("gazekcm.cpp", "void GazeKcm::onPreviewFrame(const QDBusMessage &message)\n{\n"
+                    "    if (m_enrollState != QLatin1String(\"running\") || message.arguments().isEmpty()) {\n        return;\n    }\n",
+     "    m_capturing = message.arguments().at(0).toByteArray().isEmpty();\n"
+     "    if (m_capturing) {\n        Q_EMIT previewChanged();\n        return;\n    }\n"),
 )
 
 
@@ -189,13 +195,11 @@ KCM_REPLACE = (
                     cache: false
                     visible: kcm.preview.length > 0
                     // no new picture for a moment: the infrared camera is taking the face (EnrollRing.qml)
-                    property bool still: false
-                    onSourceChanged: { still = false; stillTimer.restart(); }
+                    readonly property bool still: kcm.capturing
                     layer.enabled: blurAmount > 0
                     property real blurAmount: still && enrollRing.visible ? 1 : 0
-                    Behavior on blurAmount { NumberAnimation { duration: 250 } }
+                    Behavior on blurAmount { NumberAnimation { duration: 120 } }
                     layer.effect: MultiEffect { blurEnabled: true; blurMax: 32; blur: previewImage.blurAmount; autoPaddingEnabled: false }
-                    Timer { id: stillTimer; interval: 300; onTriggered: previewImage.still = true }
                 }
                 EnrollRing {
                     id: enrollRing
