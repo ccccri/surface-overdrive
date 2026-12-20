@@ -60,6 +60,7 @@ brackets), and **delete or correct** an item that turns out wrong. Facts about w
 - A Python **package must not share a name with a module** next to it: `overdrive/osk/` hid `overdrive/osk.py` and would have killed the lock-screen keyboard guard. `tests/test_launchers.py` imports
   everything every launcher names.
 - Run the tests with `PYTHONPATH=src python3 -m unittest discover -s tests` (about 250, a few seconds). `qmllint`, `pyflakes` and ShellCheck are used by hand when available.
+- **Cloud sessions run the tests as root** (and with Python 3.13, not 3.15). Code that picks a path or an owner by `os.geteuid()` (e.g. `unlock.py`: the lock screen counts in `tries`, the login screen as root in `tries-login`) must be tested by asking the module which side it is on, not by a fixed name; a test that only passes as a user is a test bug. The full suite takes ~47 s there.
 
 ## 4. Cameras (libcamera 0.7.2 IPU3, patches 0001-0049)
 

@@ -9,6 +9,18 @@ from overdrive import unlock
 USER = getpass.getuser()
 
 
+# Which count check() writes depends on who runs it: the lock screen as the user ("tries"), the login screen as root
+# ("tries-login"). The tests follow the side they run on, so they mean the same as a user on the PC and as root in a
+# cloud container.
+def _own_count():
+    return unlock._own_count()
+
+
+def _other_count():
+    (other,) = [name for name in unlock.COUNTS if name != unlock._own_count()]
+    return other
+
+
 class UnlockTest(unittest.TestCase):
     def setUp(self):
         self.store = os.path.join(tempfile.mkdtemp(), "unlock")
@@ -100,27 +112,27 @@ class UnlockTest(unittest.TestCase):
 
     def test_count_kept_in_place(self):
         unlock.set_code(USER, "pin", "2580", self.store)
-        state = os.path.join(self.store, USER, "state")
+        count = os.path.join(self.store, USER, "state", _own_count())
         unlock.check(USER, "0000", self.store)
-        inode = os.stat(os.path.join(state, "tries")).st_ino
+        inode = os.stat(count).st_ino
         unlock.check(USER, "0001", self.store)
-        self.assertEqual(open(os.path.join(state, "tries")).read().strip(), "2")
-        self.assertEqual(os.stat(os.path.join(state, "tries")).st_ino, inode)    # written over, not replaced
+        self.assertEqual(open(count).read().strip(), "2")
+        self.assertEqual(os.stat(count).st_ino, inode)                           # written over, not replaced
         self.assertTrue(unlock.check(USER, "2580", self.store))
-        self.assertFalse(os.path.exists(os.path.join(state, "tries")))
+        self.assertFalse(os.path.exists(count))
 
     def test_block_counts_both_screens(self):
         unlock.set_code(USER, "pin", "2580", self.store)
         state = os.path.join(self.store, USER, "state")
-        with open(os.path.join(state, "tries-login"), "w") as f:
-            f.write("%d\n" % (unlock.MAX_TRIES - 1))                             # wrong codes on the login screen
-        self.assertFalse(unlock.check(USER, "0000", self.store))                 # one more on the lock screen
+        with open(os.path.join(state, _other_count()), "w") as f:
+            f.write("%d\n" % (unlock.MAX_TRIES - 1))                             # wrong codes on the other screen
+        self.assertFalse(unlock.check(USER, "0000", self.store))                 # one more on this one
         self.assertTrue(unlock.status(USER, self.store)["blocked"])
 
     def test_right_code_wins_over_a_broken_count(self):
         unlock.set_code(USER, "pin", "2580", self.store)
         state = os.path.join(self.store, USER, "state")
-        os.mkdir(os.path.join(state, "tries"))                                    # cannot be written as a file
+        os.mkdir(os.path.join(state, _own_count()))                              # cannot be written as a file
         self.assertTrue(unlock.check(USER, "2580", self.store))
 
 

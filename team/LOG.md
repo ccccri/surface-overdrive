@@ -20,6 +20,20 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-20 — claude — First cloud session: setup check, unlock test fixed for root
+**Request:** check what works in a cloud session (tests, push, gh, network), the CI of main and the beta branches, which tasks can be done without
+the tablet; then "Solo il test": fix the test that fails in the cloud.
+**Done:** `tests/test_unlock.py`: three tests named the lock screen's count file (`tries`) outright; as root `unlock.check` writes `tries-login`,
+so `test_count_kept_in_place` failed and two others passed without testing what they say. They now ask `unlock._own_count()` which side they run
+on. KNOWLEDGE §3: cloud sessions run as root. Cloud findings: unit tests, git push to the session branch, `gh api` (REST only) and GitHub/ghcr/PyPI
+work; registry.fedoraproject.org, src.fedoraproject.org and figshare.com are blocked by the session's network; no podman, docker daemon not running.
+CI on 2026-12-20: main (e6241a2), beta/face-unlock (086a2b4) and beta/enroll-rgb-preview green; beta/auto-brightness has never been built (its
+last commit predates D-036).
+**Verified:** unit tests: 295 OK (1 skipped) as root; test_unlock also passes as an unprivileged user. No code in `src/` changed; nothing tried on the tablet.
+**Not done / open:** the commit is on `claude/focused-allen-m2f15r`, not on main (owner: no push to main from this session). `team/STATUS.md` on main
+lags `beta/face-unlock` (LFW done, D-037 there).
+**Next:** owner rebases the tablet on `beta-face-unlock` and enrolls (see the beta branch's log); from the cloud, T-20 (c)+(a) on a beta branch.
+
 ## 2026-12-19 — claude — Accelerometer read every 150 ms
 **Request:** "la rotazione è molto più veloce, puoi migliorarla ancora?", then "ora è perfetto, passiamo allo sblocco facciale".
 **Done:** `ci/build_iio_sensor_proxy.sh` rebuilds Fedora's iio-sensor-proxy with 150 ms instead of 700 ms; stage and install in the Containerfile.

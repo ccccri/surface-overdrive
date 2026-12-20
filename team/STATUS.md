@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-19 by claude (accelerometer read every 150 ms; face unlock next)
+**Last updated:** 2026-12-20 by claude (cloud session: unlock tests pass as root too; face unlock next, see beta/face-unlock)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
