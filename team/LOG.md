@@ -20,6 +20,20 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-20 — claude — Login by face works on the tablet; why login and logout are slow
+**Request:** (owner) login by face after a restart and after a log out works, after a swipe; the PIN with the camera covered works but is very slow; the lock screen is much faster than login and
+logout. Make login and logout faster if possible.
+**Measured** (journal of three logins and two logouts): face recognized .7 and 1.4 s after the look starts; then the session: 7 s to plasma-workspace.target, 10 s to the end of the splash
+screen. Logout: 5 s between the confirmation and the first unit that stops, 1 s of stopping, 4.5 s until the login screen is drawn.
+**Ours:** (1) the PIN waited for the look to end: 8 s without a usable frame plus 2.9 s of PAM. (2) The `--empty` line was in the image but not on the tablet: /etc/pam.d/plasmalogin is Gaze's copy,
+and gaze-kde-pam keeps it when its "created by" note is missing. The check of the image on 2026-12-19 had looked at /usr only.
+**Done:** Auth::abort (ci/patch_login.py): a login sent during a look kills that helper. face.refresh deletes the stale copy before enable-login.
+**Verified off the tablet:** the stale copy reproduced with the tablet's own files, right after the fix and at the next start too; the packages build; a helper that ignores SIGTERM: stop() 5005 ms,
+abort() 1 ms, the next check starts. Unit tests pass. Not run on the tablet.
+**Ruled out:** the processor's energy preference (4% on one process, nothing in parallel); the logout sound (its notification closes after 3 ms with the stock settings).
+**Open:** what the 5 s at the start of a logout are (a D-Bus trace waits on the tablet for the next logout); whether starting the secondary autostart programs after the splash screen helps (drop-ins in
+/run/systemd/user, gone at the next restart).
+
 ## 2026-12-19 — claude — Face unlock on the login screen
 **Request:** (owner) build the image, they like it very much; and face unlock also at the login after a log out and after a reboot, in every field where they would type the admin password, the PIN or
 the pattern.

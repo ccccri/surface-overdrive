@@ -103,9 +103,27 @@ class SwitchTest(unittest.TestCase):
         self.assertEqual((run.calls, setups), ([], []))
         admin = []
         face.refresh(run, exists=lambda p: p == face.LOGIN_FLAG, current=lambda: False, setup=lambda: setups.append(1),
-                     admin=lambda: admin.append(1))
+                     admin=lambda: admin.append(1), drop=lambda: run.calls.append("drop"))
         self.assertEqual((setups, admin), ([1], [1]))
-        self.assertEqual(run.calls, [(face.PAM_TOOL, "disable-login"), (face.PAM_TOOL, "enable-login")])
+        self.assertEqual(run.calls, [(face.PAM_TOOL, "disable-login"), "drop", (face.PAM_TOOL, "enable-login")])
+
+    def test_stale_login_copy_goes_and_a_foreign_one_stays(self):
+        with tempfile.TemporaryDirectory() as etc, tempfile.TemporaryDirectory() as usr:
+            mine, vendor = os.path.join(etc, "plasmalogin"), os.path.join(usr, "plasmalogin")
+
+            def put(path, text):
+                with open(path, "w") as f:
+                    f.write(text)
+            put(mine, "auth x %s\n" % face.UNLOCK_CHECK)
+            face.drop_login_copy(etc, usr)
+            self.assertTrue(os.path.exists(mine))           # nothing to copy from: the only stack stays
+            put(vendor, "auth x %s\nauth y\n" % face.UNLOCK_CHECK)
+            face.drop_login_copy(etc, usr)
+            self.assertFalse(os.path.exists(mine))
+            face.drop_login_copy(etc, usr)                  # no copy: no error
+            put(mine, "auth somebody else's\n")
+            face.drop_login_copy(etc, usr)
+            self.assertTrue(os.path.exists(mine))
 
     def test_status(self):
         self.assertEqual(face.status(Fake(), exists=lambda p: True, bridge=lambda: {"led": "on"}),

@@ -26,6 +26,12 @@ class LoginPatch(unittest.TestCase):
         self.assertIn(patch_login.ENDED, once["src/daemon/Display.cpp"])
         self.assertIn(patch_login.ENDED, once["src/frontend/greeter/qml/Main.qml"])
 
+    def test_a_login_ends_the_look_and_keeps_the_greeter(self):
+        cpp = patch_login.patch(STOCK)["src/daemon/Display.cpp"]
+        self.assertIn("m_auth->abort();", cpp)
+        # the killed helper reports an error that is not "wrong password": it must not stop the display
+        self.assertLess(cpp.index("if (m_face && (m_faceAborted"), cpp.index("} else if (status != Auth::HELPER_AUTH_ERROR)"))
+
 
 if __name__ == "__main__":
     unittest.main()

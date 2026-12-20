@@ -7,8 +7,11 @@ while the prompts are on screen, that is after a touch, never with the clock alo
 must not log in again. Three things of the login manager are in the way, and are changed here:
 
   src/daemon/Display.{h,cpp}   one check at a time, and a login sent meanwhile is dropped without an answer: a PIN sent during a look
-                               now waits for its end. A look that finds nobody is not a failed login: no message, no shake; the
+                               now ends the look and is checked at once (with the camera covered a look takes 8 s: the owner waited
+                               for it, 2026-12-20). A look that finds nobody is not a failed login: no message, no shake; the
                                greeter is told that it ended ("overdrive:face-ended").
+  src/auth/Auth.{h,cpp}        abort(): the helper hears SIGTERM only after PAM has answered, so a look is ended with SIGKILL. Gaze
+                               sees its client go and releases the camera.
   src/frontend/greeter/qml/Main.qml   the looks, one after the other, until something is typed or the prompts hide.
 
 All of it only while face unlock is on (/etc/gaze/login-enabled, written by gaze-kde-pam). The other half is in PAM: see "--empty" in
@@ -24,6 +27,28 @@ FLAG = "/etc/gaze/login-enabled"
 ENDED = "overdrive:face-ended"
 
 CHANGES = {
+    "src/auth/Auth.h": [
+        ("""    void stop();
+""", """    void stop();
+
+    %s ends a helper that is inside PAM, where it does not hear stop() (ci/patch_login.py)
+    void abort();
+""" % MARK),
+    ],
+    "src/auth/Auth.cpp": [
+        ("""void Auth::stop()
+{
+""", """void Auth::abort() %s see Auth.h
+{
+    if (d->child->state() != QProcess::NotRunning) {
+        d->child->kill();
+    }
+}
+
+void Auth::stop()
+{
+""" % MARK),
+    ],
     "src/daemon/Display.h": [
         ("""    QPointer<QLocalSocket> m_socket;
 """, """    QPointer<QLocalSocket> m_socket;
@@ -32,7 +57,8 @@ CHANGES = {
     void faceEnded();
     bool m_face{false};
     QPointer<QLocalSocket> m_faceSocket;
-    // a login sent during a look: it waits for the end of the look
+    // the look was ended for a login sent meanwhile, which waits for the helper to be gone
+    bool m_faceAborted{false};
     bool m_waiting{false};
     QPointer<QLocalSocket> m_waitingSocket;
     QString m_waitingUser;
@@ -44,7 +70,7 @@ CHANGES = {
         ("""    // authenticate
     startAuth(user, password, session);
 }
-""", """    %s a look at the face (an empty password) says nothing when it fails; a login sent meanwhile waits for its end
+""", """    %s a look at the face (an empty password) says nothing when it fails; a login sent meanwhile ends it
     const bool face = password.isEmpty() && QFile::exists(QStringLiteral("%s"));
     if (m_face) {
         if (!face) {
@@ -53,6 +79,10 @@ CHANGES = {
             m_waitingUser = user;
             m_waitingPassword = password;
             m_waitingSession = session;
+            if (!m_faceAborted) {
+                m_faceAborted = true;
+                m_auth->abort();
+            }
         }
         return;
     }
@@ -71,6 +101,7 @@ void Display::faceEnded()
         return;
     }
     m_face = false;
+    m_faceAborted = false;
     if (m_faceSocket) {
         m_socketServer->informationMessage(m_faceSocket, QStringLiteral("%s"));
     }
@@ -84,6 +115,16 @@ void Display::faceEnded()
     }
 }
 """ % (MARK, FLAG, ENDED)),
+        ("""    if (success) {
+        qDebug() << "Authentication for user " << user << " successful";
+""", """    if (m_faceAborted) {
+        return; %s its helper is gone, whatever it said last: the login that ended the look decides
+    }
+
+    if (success) {
+        m_face = false; // the session starts: nothing may end this helper any more
+        qDebug() << "Authentication for user " << user << " successful";
+""" % MARK),
         ("""    } else if (m_socket) {
         qDebug() << "Authentication for user " << user << " failed";
 """, """    } else if (m_socket && !m_face) {
@@ -106,11 +147,11 @@ void Display::faceEnded()
         ("""    if (status != Auth::HELPER_AUTH_ERROR) {
         stop();
     }
-""", """    if (status != Auth::HELPER_AUTH_ERROR) {
-        stop();
-    } else if (m_face) {
+""", """    if (m_face && (m_faceAborted || status == Auth::HELPER_AUTH_ERROR)) {
         %s what the helper said last can still be on its way through the socket
         QTimer::singleShot(150, this, &Display::faceEnded);
+    } else if (status != Auth::HELPER_AUTH_ERROR) {
+        stop();
     }
 """ % MARK),
         ("""    // reset flag
@@ -118,6 +159,7 @@ void Display::faceEnded()
 """, """    // reset flag
     m_started = false;
     m_face = false;
+    m_faceAborted = false;
     m_waiting = false;
     m_waitingPassword.clear();
 """),

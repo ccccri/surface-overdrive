@@ -2,6 +2,13 @@
 
 What was added, what broke, and what fixed it. Newest first. "Verified" means tried on the Surface Go itself.
 
+## 2026-12-20
+
+- **A PIN typed at the login screen no longer waits for the face** (beta/face-unlock): a look that was going on had to end first, up to 11 s with the camera covered (8 s of look, then PAM's
+  delay). The PIN now ends the look and is checked at once. To be tried.
+- **The login screen's PAM stack follows the image** (beta/face-unlock): Gaze's copy of it in /etc stayed the old one after an update, so a look that found nobody still counted as a wrong
+  password and cost 2-3 s before the next one. The copy is made anew at each start. To be tried.
+
 ## 2026-12-19
 
 - **Face unlock on the login screen too** (beta/face-unlock), after a restart, a log out or Switch User: touch the screen and look at it, no tap on Log In. With only the clock it does not look, so

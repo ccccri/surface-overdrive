@@ -21,6 +21,7 @@ PAM_TOOL = "/usr/bin/gaze-kde-pam"
 DAEMON = "/usr/bin/gazed"
 HELPER = "/usr/libexec/overdrive/face"
 CONFIG = "/etc/gaze/config.toml"
+LOGIN_STACK = "plasmalogin"             # /etc/pam.d/plasmalogin does not exist in the image: it is Gaze's copy of /usr/lib/pam.d's
 LOGIN_FLAG = "/etc/gaze/login-enabled"  # written by gaze-kde-pam enable-login
 BRIDGE_STATE = "/run/overdrive-irbridge.json"
 # which SETTINGS a configuration has; when the image brings new ones, they are applied once at the next start of gazed
@@ -62,6 +63,7 @@ OFF = ((PAM_TOOL, "disable-login"),
 
 # sudo and the administrator prompts: Gaze first, the password stack after it. The faillock check comes first so a locked
 # account stays locked. polkit reads its stack at each prompt, so nothing needs a restart.
+UNLOCK_CHECK = "/usr/libexec/overdrive/unlock-check"   # in every login stack of ours (ci/patch_pam.py)
 ADMIN_STACKS = ("sudo", "polkit-1")
 PAM_DIR = "/etc/pam.d"
 VENDOR_PAM_DIR = "/usr/lib/pam.d"
@@ -265,7 +267,16 @@ def enable(run=_run, exists=os.path.exists, setup=configure, admin=admin_on, adm
         raise RuntimeError("cannot put Gaze on sudo and polkit: %s" % e) from e
 
 
-def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=configure, admin=admin_on):
+def drop_login_copy(pam_dir=PAM_DIR, vendor=VENDOR_PAM_DIR):
+    """Gaze's copy of the login stack away, so that the next enable-login copies today's. gaze-kde-pam deletes it only while
+    its note that it made the copy is there; without the note it took its block out, kept the old copy and put the block
+    back: the login screen then ran without the lines of the new image (2026-12-20). Kept when somebody else wrote it."""
+    path, source = os.path.join(pam_dir, LOGIN_STACK), os.path.join(vendor, LOGIN_STACK)
+    if os.path.exists(path) and os.path.exists(source) and UNLOCK_CHECK in _read(path) and UNLOCK_CHECK in _read(source):
+        os.remove(path)
+
+
+def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=configure, admin=admin_on, drop=drop_login_copy):
     """At each start of gazed (ExecStartPre, as root). Settings of a newer image are applied once. And Plasma's login stack
     ships in /usr while Gaze edits a copy of it in /etc, which would hide every later change an update brings: the copy is
     made anew from the current file. Returns the steps that failed."""
@@ -276,7 +287,14 @@ def refresh(run=_run, exists=os.path.exists, current=settings_current, setup=con
         except (OSError, ValueError) as e:
             failed.append("settings: %s" % e)
     if exists(LOGIN_FLAG):
-        failed += [" ".join(step) for step in (OFF[0], ON[3]) if run(step).returncode != 0]
+        if run(OFF[0]).returncode != 0:
+            failed.append(" ".join(OFF[0]))
+        try:
+            drop()
+        except OSError as e:
+            failed.append("login stack: %s" % e)
+        if run(ON[3]).returncode != 0:
+            failed.append(" ".join(ON[3]))
         try:
             admin()             # our copy of polkit's stack made anew too, and sudo's after a package update
         except (OSError, ValueError) as e:

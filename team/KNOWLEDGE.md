@@ -178,6 +178,11 @@ SELinux `mac_admin` denials from `chcon`. Never switch profiles in a loop: `camb
 closed camera streams fifty times in a minute made the tablet unreachable over ssh (ping still answered) until it was forced off.
 Also: `HoldProfile` called over ssh fails with "Invalid bus name: may not be empty" (polkit refuses a non-graphical caller and TuneD passes an empty caller).
 
+## Login screen: PAM copy and the helper
+
+- `/etc/pam.d/plasmalogin` is a copy made by `gaze-kde-pam`, and it hides the image's. After an update compare the two **on the running tablet**; the file in /usr proves nothing.
+- `plasmalogin-helper` hears SIGTERM only when PAM has answered: `Auth::stop()` then blocks the daemon for 5 s.
+
 ## Cameras at the login screen
 
 Until the owner logs in, the login manager's own PipeWire/WirePlumber (user `plasmalogin`) holds the cameras; an ssh login starts the owner's PipeWire, which
