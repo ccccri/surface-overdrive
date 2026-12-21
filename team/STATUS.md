@@ -1,6 +1,6 @@
 # Project status
 
-**Last updated:** 2026-12-19 by claude (accelerometer read every 150 ms; face unlock next)
+**Last updated:** 2026-12-21 by claude (tablet crashes: T-36, T-37)
 **Phase:** in daily use on the owner's tablet; development goes on in small steps, the owner tests and reports
 
 The image `ghcr.io/ccccri/surface-overdrive:45` is built by CI on every push to `main` and every day; the tablet takes it as a
@@ -95,6 +95,12 @@ IDs are never reused: refer to them in log entries and commit messages (`git log
 - [~] T-22 claude — Speed: `overdrivectl` loads modules lazily (pen/nfc 0.22 s -> 0.10 s on the tablet), health checks run side by side with commands run once
       per round (status 0.63 s -> 0.37 s, same output). Measured from a copy in /var/tmp; arrives with the next image. Not measured yet: camera app start (needs the
       owner's desktop session), settings pages' load time.
+- [~] T-36 claude — Gwenview (Fedora flatpak 26.08.3) segfaults on close (seven core dumps on 2026-12-18): `~WaylandGestures` destroys `m_pinchGesture`, which is never
+      initialized when the seat has no `wl_pointer` (touch only; cause from the source and the backtrace, not reproduced under a debugger). Fixed upstream only on master (2cd01141), in no
+      release branch. Workaround proposed to the owner, not applied: `flatpak override --user --env=MALLOC_PERTURB_=255 --env=GLIBC_TUNABLES=glibc.malloc.tcache_count=0:glibc.malloc.perturb=255
+      org.kde.gwenview` (checked on the tablet with a malloc probe: reused blocks come back zeroed). Drop it once Gwenview has the fix.
+- [ ] T-37 agent — Camera app segfault while closing, once (2026-12-18 09:44): `buffer_recycle` in libgstpipewire, reached from the QML video material destroyed by the render thread
+      after `shutdown()` set the preview pipeline to NULL on a thread. Release the scene graph's frames before the pipeline goes away; reproduce by opening and closing the app many times.
 - [ ] T-17 agent — Read the libcamera patches not yet read line by line (0001 AF scan, 0003 BLC, 0004 CCM, 0005 crash fixes, the LiveProfile reader,
       the rest of 0028).
 

@@ -20,6 +20,14 @@ Be exact about "verified": say *tried on the tablet*, *tested by the unit tests*
 
 <!-- entries below -->
 
+## 2026-12-21 — claude — Crashes on the tablet (T-36, T-37)
+**Request:** look at the recent crashes; closing Gwenview often reports one.
+**Done:** read the tablet's core dumps (read only). Gwenview: T-36. Camera app: one crash at close, T-37. The `plasmashell --version` and `kscreen-doctor -o` aborts are commands run over ssh without the
+graphical session's environment, not real crashes (source `tools/dev/tablet-env.sh` first). The `art_exec` burst of 12-12 is old Android (Waydroid) processes.
+**Verified:** the memory-zeroing workaround, with a ctypes probe on the tablet. Nothing changed on the tablet; no code changed.
+**Not done / open:** the workaround awaits the owner's yes; the crash was not reproduced; T-37 not fixed.
+**Next:** apply the workaround if the owner agrees, then they open and close Gwenview for a while.
+
 ## 2026-12-19 — claude — Accelerometer read every 150 ms
 **Request:** "la rotazione è molto più veloce, puoi migliorarla ancora?", then "ora è perfetto, passiamo allo sblocco facciale".
 **Done:** `ci/build_iio_sensor_proxy.sh` rebuilds Fedora's iio-sensor-proxy with 150 ms instead of 700 ms; stage and install in the Containerfile.
